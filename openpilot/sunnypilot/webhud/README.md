@@ -69,7 +69,10 @@ key on the comma this way, then manages it over SSH as `comma`). Static: `/dbc/`
 which the page decodes with), and the page with `WEBHUD_PAGE_DIR` set. WebSocket `/ws`: the server sends
 `{type: hello}` then `{type: tick, data: {now, reset?, brand, can: [[t, [[addr, bus, hex], ...]], ...],
 op: [[service, t, extract], ...], mode, replay, server}}` at 20 Hz (the first tick for a new viewer is a
-snapshot of the latest frame of every message, with `reset`); the client sends `{type: replay, ...}`.
+snapshot of the latest frame of every message, with `reset`; busy status messages, `state.THINNED`, carry
+only their latest frame per tick); the client sends `{type: replay, ...}`, and may send `{type: want, bus0:
+[ids] | null}` to get only those IDs from the vehicle bus while live (the Android app reads the rest on IBUS;
+`null` brings back everything, with a snapshot).
 WebSocket `/video?camera=road|wide`: binary frames (a 16-byte header `<BBHIQ`: kind 1, flags bit 0 =
 keyframe, camera 0 road / 1 wide, frameId, timestampEof ns; then the Annex B access unit) and text
 `{type: hello | calib | model | hud | error}` (`video.py` has the fields); the client sends `{type: camera, camera}`.

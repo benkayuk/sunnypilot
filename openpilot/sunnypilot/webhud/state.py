@@ -25,6 +25,14 @@ BUS_CAM = 2      # OEM ADAS module side
 RADAR_SLOTS = frozenset(range(0x310, 0x330))   # radar object slots; an unused one carries ID 0 in bytes 3-4
 MERGE_LIMIT = 60   # ticks a slow client may fall behind before it's started over
 THROTTLED = {"carStateSP": 0.1}   # s between the services' updates the page gets, for the fast ones it needs slowly
+# Busy (50-100 Hz) status messages the page only shows: each tick carries their latest frame, not every one.
+# Not the ones it integrates or assembles from every frame (yaw 0x112 and speed 0x115/0x318 for the map pose,
+# the ADASIS horizon, the radar), nor the ADAS lanes and objects, which would step instead of glide.
+THINNED = frozenset({
+  0x117, 0x118, 0x121, 0x1C0, 0x1D0,                     # ADAS module: long/lat control and parking status
+  0x102, 0x113, 0x114, 0x116, 0x120, 0x125, 0x150, 0x151,   # VCU torque requests, YRS accel, ESP, motors
+  0x1BA, 0x1C2, 0x1C4, 0x214,                            # pedal and wheel torque, steering, VCU state
+})
 
 
 class StreamBuilder:
@@ -43,6 +51,7 @@ class StreamBuilder:
     self.brand: str | None = None
     self.t = 0.0
     self.can_batches: list = []
+    self.thinned: dict[tuple[int, int], tuple[float, str]] = {}   # (addr, bus) -> (t, hex), the latest this tick
     self.op_updates: list = []
     self.pending_reset = False
 
@@ -51,6 +60,7 @@ class StreamBuilder:
     self.service_t.clear()
     self.latest.clear()
     self.can_batches = []
+    self.thinned = {}
     self.op_updates = []
     self.pending_reset = True
     self.t = 0.0
@@ -74,10 +84,13 @@ class StreamBuilder:
     if not self.fisker:
       return
     kept = []
-    latest = self.latest
+    latest, thinned = self.latest, self.thinned
     for addr, data, src in frames:
       if self._keep(addr, data, src):
-        kept.append([addr, src, data.hex()])
+        if addr in THINNED and src != BUS_RADAR:
+          thinned[(addr, src)] = (t, data.hex())
+        else:
+          kept.append([addr, src, data.hex()])
         latest[(addr, src)] = (bytes(data), t)
     if kept:
       self.can_batches.append([round(t, 6), kept])
@@ -111,8 +124,16 @@ class StreamBuilder:
     return self.dbc.messages[addr].decode(entry[0]) if entry is not None else None
 
   def take_tick(self, now: float) -> dict:
-    """Everything fed since the last tick, and clear it."""
-    tick = {"now": round(now, 6), "brand": self.brand, "can": self.can_batches, "op": self.op_updates}
+    """Everything fed since the last tick, and clear it: the thinned messages' latest frames go in at their own
+    times, among the rest."""
+    batches = self.can_batches
+    if self.thinned:
+      by_t: dict[float, list] = {}
+      for (addr, src), (t, hx) in self.thinned.items():
+        by_t.setdefault(round(t, 6), []).append([addr, src, hx])
+      batches = sorted(batches + [[t, frames] for t, frames in by_t.items()], key=lambda b: b[0])
+      self.thinned = {}
+    tick = {"now": round(now, 6), "brand": self.brand, "can": batches, "op": self.op_updates}
     if self.pending_reset:
       tick["reset"] = True
     self.can_batches, self.op_updates, self.pending_reset = [], [], False

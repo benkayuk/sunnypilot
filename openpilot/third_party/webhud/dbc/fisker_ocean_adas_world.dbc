@@ -44,6 +44,16 @@ BO_ 32 GW_Syn_All: 8 GW
  SG_ Syn_MACInfo_Byte1_All : 55|8@0+ (1,0) [0|255] ""  ADAS,PKC
  SG_ Syn_MACInfo_Byte2_All : 63|8@0+ (1,0) [0|255] ""  ADAS,PKC
 
+BO_ 89 ACU_0x59: 8 GW
+ SG_ ACU_59_CheckSum : 7|8@0+ (1,0) [0|255] ""  ADAS,FCM
+ SG_ ACU_59_AliveCounter : 11|4@0+ (1,0) [0|14] ""  ADAS,FCM
+ SG_ ACU_FrntCrashOutpSts : 14|3@0+ (1,0) [0|7] ""  ADAS
+ SG_ ACU_RiSideCrashOutpSts : 17|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ACU_LeSideCrashOutpSts : 19|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ACU_RearCrashOutpSts : 21|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ACU_RollovrCrashOutpSts : 23|2@0+ (1,0) [0|3] ""  ADASBUS_Virtual_ECU
+ SG_ ACU_Crash_cfm : 25|2@0+ (1,0) [0|3] ""  ADAS,FCM
+
 BO_ 258 VCU_0x102: 8 GW
  SG_ VCU_102_CheckSum : 7|8@0+ (1,0) [0|255] ""  FCM
  SG_ VCU_102_AliveCounter : 11|4@0+ (1,0) [0|14] ""  FCM
@@ -176,6 +186,18 @@ BO_ 289 ADAS_0x121: 8 ADAS
  SG_ ADAS_121_SSecOC_MAC_Byte1 : 55|8@0+ (1,0) [0|255] ""  GW
  SG_ ADAS_121_SSecOC_MAC_Byte2 : 63|8@0+ (1,0) [0|255] ""  GW
 
+BO_ 293 ESP_0x125: 8 GW
+ SG_ ESP_125_CheckSum : 7|8@0+ (1,0) [0|255] ""  ADAS,FCM
+ SG_ ESP_125_AliveCounter : 11|4@0+ (1,0) [0|14] ""  ADAS,FCM
+ SG_ ESP_WhlOdoEdges_FL : 23|8@0+ (1,0) [0|255] "pulses"  ADAS,FCM
+ SG_ ESP_WhlOdoEdges_FR : 31|8@0+ (1,0) [0|255] "pulses"  ADAS,FCM
+ SG_ ESP_WhlOdoEdges_RL : 39|8@0+ (1,0) [0|255] "pulses"  ADAS,FCM
+ SG_ ESP_WhlOdoEdges_RR : 47|8@0+ (1,0) [0|255] "pulses"  ADAS,FCM
+ SG_ ESP_WhlOdoEdgesVld_FL : 49|2@0+ (1,0) [0|3] ""  ADAS,FCM
+ SG_ ESP_WhlOdoEdgesVld_FR : 51|2@0+ (1,0) [0|3] ""  ADAS,FCM
+ SG_ ESP_WhlOdoEdgesVld_RL : 53|2@0+ (1,0) [0|3] ""  ADAS,FCM
+ SG_ ESP_WhlOdoEdgesVld_RR : 55|2@0+ (1,0) [0|3] ""  ADAS,FCM
+
 BO_ 336 MCU_F_0x150: 8 GW
  SG_ MCU_F_150_CheckSum : 7|8@0+ (1,0) [0|255] ""  ADAS
  SG_ MCU_F_150_AliveCounter : 11|4@0+ (1,0) [0|14] ""  ADAS
@@ -238,11 +260,59 @@ BO_ 374 TBOX_0x176: 8 GW
  SG_ TBOX_ZVelocity : 39|16@0- (1,0) [-32768|32767] "cm/s"  ADAS,FCM
  SG_ TBOX_ZAgrRate : 55|16@0- (0.01,0) [-327|327] "deg/s"  ADAS,FCM
 
+BO_ 375 TBOX_0x177: 8 GW
+ SG_ TBOX_177_CheckSum : 7|8@0+ (1,0) [0|255] ""  ADAS,FCM
+ SG_ TBOX_177_AliveCounter : 11|4@0+ (1,0) [0|14] ""  ADAS,FCM
+ SG_ TBOX_DftlAge : 23|16@0+ (1,0) [0|65000] "s"  ADAS,FCM
+ SG_ TBOX_Pitch_A : 39|16@0+ (0.01,-180) [-180|180] "deg"  ADAS,FCM
+ SG_ TBOX_PitchStdDev : 55|16@0+ (0.01,0) [0|179.9] "deg"  ADAS,FCM
+
+BO_ 376 TBOX_0x178: 8 GW
+ SG_ TBOX_178_CheckSum : 7|8@0+ (1,0) [0|255] ""  ADAS,FCM
+ SG_ TBOX_178_AliveCounter : 11|4@0+ (1,0) [0|14] ""  ADAS,FCM
+ SG_ TBOX_Roll : 39|16@0+ (0.01,-180) [-180|180] "deg"  ADAS,FCM
+ SG_ TBOX_RollStdDev : 55|16@0+ (0.01,0) [0|179.9] "deg"  ADAS,FCM
+
 BO_ 377 TBOX_0x179: 8 GW
  SG_ TBOX_179_CheckSum : 7|8@0+ (1,0) [0|255] ""  ADAS,FCM
  SG_ TBOX_179_AliveCounter : 11|4@0+ (1,0) [0|14] ""  ADAS,FCM
  SG_ TBOX_Heading : 23|16@0+ (0.01,0) [0|359.9] "deg"  ADAS,FCM
  SG_ TBOX_HeadingStdDev : 39|16@0+ (0.01,0) [0|179.9] "deg"  ADAS,FCM
+
+BO_ 440 ESP_0x1B8: 8 GW
+ SG_ ESP_1B8_CheckSum : 7|8@0+ (1,0) [0|255] ""  ADAS,FCM
+ SG_ ESP_1B8_AliveCounter : 11|4@0+ (1,0) [0|14] ""  ADAS,FCM
+ SG_ ESP_ModFbSig : 14|3@0+ (1,0) [0|7] ""  ADAS
+ SG_ ESP_ModSwtAllw : 15|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ESP_ActvVehHldFlg : 16|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ESP_VehSecuCdn : 19|3@0+ (1,0) [0|7] ""  ADAS
+ SG_ ESP_BrkFStsFlg : 20|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ESP_CddApOpsDirMovmt : 24|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ESP_VehStopSts : 32|1@0+ (1,0) [0|1] ""  ADAS,FCM
+ SG_ ESP_VehStandstillSts : 33|1@0+ (1,0) [0|1] ""  ADAS,FCM
+ SG_ ESP_EPB_BenchMode : 35|2@0+ (1,0) [0|3] ""  ADASBUS_Virtual_ECU
+ SG_ ESP_RoadSlopVld : 37|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ESP_AEBRdy : 41|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ESPACCRdy : 43|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ESP_ParkRdy : 45|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ESP_ReAEBRdy : 47|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ESP_SpclTerrainModFltIndcn : 51|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ESP_DrvOffStRdy : 52|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ESP_TarLSMSts : 55|1@0+ (1,0) [0|1] ""  ADASBUS_Virtual_ECU
+ SG_ ESP_RoadSlop : 50|11@0+ (0.01,-10) [-10|10] "m/s2"  ADAS
+
+BO_ 442 VCU_0x1BA: 8 GW
+ SG_ VCU_1BA_CheckSum : 7|8@0+ (1,0) [0|255] ""  ADAS
+ SG_ VCU_1BA_AliveCounter : 11|4@0+ (1,0) [0|14] ""  ADAS
+ SG_ VCU_VehConfig : 14|3@0+ (1,0) [0|7] ""  ADAS
+ SG_ VCU_DrvrAPSPerc : 23|8@0+ (0.4,0) [0|100] "%"  ADAS
+ SG_ VCU_DrvrAPSPercVld : 25|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ VCU_WhlTqActVld : 27|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ VCU_PrkgCmd : 29|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ VCU_Decoup_Rq_Mod : 31|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ VCU_WhlTqAct : 39|16@0+ (1,-32768) [-32768|32767] "Nm"  ADAS
+ SG_ VCU_Decoup_Dyn : 55|8@0+ (1,0) [0|100] "%"  ADAS
+ SG_ VCU_DrvrAPSGrdt : 63|8@0+ (0.0078125,0) [0|1.992] "%/s"  ADAS
 
 BO_ 448 ADAS_0x1C0: 8 ADAS
  SG_ ADAS_1C0_CheckSum : 7|8@0+ (1,0) [0|255] ""  GW
@@ -411,6 +481,25 @@ BO_ 537 VCU_0x219: 8 GW
  SG_ VCU_AxReqActv : 59|2@0+ (1,0) [0|3] ""  ADAS
  SG_ VCU_SpclTerrainModReq : 62|3@0+ (1,0) [0|7] ""  ADASBUS_Virtual_ECU
 
+BO_ 588 TBOX_0x24C: 32 GW
+ SG_ TBOX_24C_CheckSum : 7|8@0+ (1,0) [0|255] ""  ADAS
+ SG_ TBOX_24C_AliveCounter : 11|4@0+ (1,0) [0|14] ""  ADAS
+ SG_ TBOX_SatellitesNr_A : 23|8@0+ (1,0) [0|255] ""  ADAS
+ SG_ TBOX_GNSSReckoningTi_A : 31|16@0+ (1,0) [0|65000] "s"  ADAS
+ SG_ TBOX_HorzAccuracy_A : 47|16@0+ (0.01,0) [0|650] "m"  ADAS
+ SG_ TBOX_VertAccuracy_A : 63|16@0+ (0.01,0) [0|650] "m"  ADAS
+ SG_ TBOX_GPSVDOP_A : 79|8@0+ (0.1,0) [0|25] ""  ADAS
+ SG_ TBOX_GPSFixOK_A : 80|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ TBOX_GPSHDOP_A : 111|8@0+ (0.1,0) [0|25] ""  ADAS
+ SG_ TBOX_GPSEpochWeekNur_A : 119|16@0+ (1,0) [0|65535] ""  ADAS
+ SG_ TBOX_GPSEpochTOW_A : 135|32@0+ (1,0) [0|60480000] ""  ADAS
+ SG_ TBOX_GPSSpdOverGnd_A : 167|16@0+ (0.01,0) [0|655.35] "km/h"  ADAS
+ SG_ TBOX_GPSCourseAg_A : 183|16@0+ (0.01,0) [0|359.9] "deg"  ADAS
+ SG_ TBOX_GPSGeoEllips_A : 195|12@0+ (0.1,-200) [-200|200] "m"  ADAS
+ SG_ TBOX_SysSts_A : 218|3@0+ (1,0) [0|7] ""  ADAS
+ SG_ TBOX_GPSLatDirection_A : 219|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ TBOX_GPSLongDirection_A : 221|2@0+ (1,0) [0|3] ""  ADAS
+
 BO_ 592 ICC_0x250: 8 GW
  SG_ ICC_SegOffset : 4|13@0+ (1,0) [0|8190] "m"  ADAS
  SG_ ICC_SegMsgType : 7|3@0+ (1,0) [0|7] ""  ADAS
@@ -482,6 +571,18 @@ BO_ 597 ICC_0x255: 8 GW
  SG_ ICC_ProfShortAccurClass : 39|2@0+ (1,0) [0|3] ""  ADAS
  SG_ ICC_ProfShortValue0 : 43|10@0+ (1,0) [0|1023] ""  ADAS
  SG_ ICC_ProfShortValue1 : 49|10@0+ (1,0) [0|1023] ""  ADAS
+
+BO_ 678 VCU_IBS_STATUS: 8 GW
+ SG_ IBS_WakeupStatus : 1|2@0+ (1,0) [0|1] ""  ADASBUS_Virtual_ECU
+ SG_ IBS_LowVoltage : 3|1@0+ (1,0) [0|1] ""  PKC
+ SG_ IBS_PowerOn : 4|1@0+ (1,0) [0|1] ""  ADASBUS_Virtual_ECU
+ SG_ IBS_EngineStart : 5|1@0+ (1,0) [0|1] ""  ADASBUS_Virtual_ECU
+ SG_ IBS_Sulfation : 6|1@0+ (1,0) [0|1] ""  ADASBUS_Virtual_ECU
+ SG_ IBS_BatteryDefect : 7|1@0+ (1,0) [0|1] ""  PKC
+ SG_ IBS_SOCUpperTolerance : 15|8@0+ (1,0) [0|254] "%"  PKC
+ SG_ IBS_SOCLowerTolerance : 23|8@0+ (1,0) [0|254] "%"  PKC
+ SG_ IBS_CapacityLossTop : 31|8@0+ (0.5,0) [0|100] "%"  ADASBUS_Virtual_ECU
+ SG_ IBS_CapacityLossBottom : 39|8@0+ (0.5,0) [0|100] "%"  ADASBUS_Virtual_ECU
 
 BO_ 711 ADAS_0x2C7: 8 ADAS
  SG_ ADAS_APASlot5_FrLeCrnr_y : 7|12@0+ (0.05,-100) [-100|100] "m"  GW
@@ -1216,6 +1317,14 @@ BO_ 883 ECC_0x373: 8 GW
  SG_ ECC_RemSts : 60|2@0+ (1,0) [0|3] ""  ADASBUS_Virtual_ECU
  SG_ ECC_OTAInhbRdy : 62|2@0+ (1,0) [0|3] ""  ADASBUS_Virtual_ECU
 
+BO_ 903 HOD_LINADAS_A_01: 8 GW
+ SG_ CRC_HOD_LINADAS_A_01 : 7|8@0+ (1,0) [0|255] ""  ADAS
+ SG_ CLK_HOD_LINADAS_A_01 : 11|4@0+ (1,0) [15|15] ""  ADAS
+ SG_ HOD_Detection : 13|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ HOD_ModeStatus : 19|4@0+ (1,0) [0|15] ""  ADAS
+ SG_ HOD_Error : 61|4@0+ (1,0) [0|15] ""  ADAS
+ SG_ HOD_Response_Error : 63|1@0+ (1,0) [0|1] ""  ADAS
+
 BO_ 1137 PLGM_0x471: 8 GW
  SG_ PLGM_UsrSetTrMaxHei : 7|8@0+ (1,0) [0|255] "%"  ADASBUS_Virtual_ECU
  SG_ PLGM_LeTrPosn : 15|8@0+ (1,0) [0|100] "%"  ADASBUS_Virtual_ECU
@@ -1739,6 +1848,14 @@ CM_ SG_ 32 Syn_RstCntrVal_Byte2_All "Reset Counter Value";
 CM_ SG_ 32 Syn_MACInfo_Byte0_All "Synchronization message Mac Info";
 CM_ SG_ 32 Syn_MACInfo_Byte1_All "Synchronization message Mac Info";
 CM_ SG_ 32 Syn_MACInfo_Byte2_All "Synchronization message Mac Info";
+CM_ SG_ 89 ACU_59_CheckSum "ACU_59_CheckSum (E2E data ID: 0x98)";
+CM_ SG_ 89 ACU_59_AliveCounter "ACU_0x59_Message counterACU_59_AliveCounter";
+CM_ SG_ 89 ACU_FrntCrashOutpSts "Front Crash Status";
+CM_ SG_ 89 ACU_RiSideCrashOutpSts "Right Side Crash Status";
+CM_ SG_ 89 ACU_LeSideCrashOutpSts "Left Side Crash Status";
+CM_ SG_ 89 ACU_RearCrashOutpSts "Rear Crash Status";
+CM_ SG_ 89 ACU_RollovrCrashOutpSts "Rollover Crash Status";
+CM_ SG_ 89 ACU_Crash_cfm "Crash confirm signal";
 CM_ SG_ 258 VCU_102_CheckSum "VCU_102_message checksum ( E2E data ID: 0xBE )";
 CM_ SG_ 258 VCU_102_AliveCounter "VCU_102 _Message counterVCU_102_AliveCounter";
 CM_ SG_ 258 VCU_DrvrFrntMotTqReqVld "Effective position of driver's torque request for front drive motor (wheel end torque)";
@@ -1849,6 +1966,16 @@ CM_ SG_ 289 ADAS_121_SSecOC_Fresh_Byte0 "Short SecOC Fresh signal byte 0 on CAN"
 CM_ SG_ 289 ADAS_121_SSecOC_MAC_Byte0 "Short SecOC MAC signal byte 0 on CAN";
 CM_ SG_ 289 ADAS_121_SSecOC_MAC_Byte1 "Short SecOC MAC signal byte 1 on CAN";
 CM_ SG_ 289 ADAS_121_SSecOC_MAC_Byte2 "Short SecOC MAC signal byte 2 on CAN";
+CM_ SG_ 293 ESP_125_CheckSum "ESP_125_Message checksum (E2E data ID: 0x91)";
+CM_ SG_ 293 ESP_125_AliveCounter "EP_125_Message counterESP_125_AliveCounter";
+CM_ SG_ 293 ESP_WhlOdoEdges_FL "Left front wheel speed pulse accumulation Wheel speed Odo Edges front left wheel.";
+CM_ SG_ 293 ESP_WhlOdoEdges_FR "Right front wheel speed pulse accumulation Wheel speed Odo Edges front right wheel.";
+CM_ SG_ 293 ESP_WhlOdoEdges_RL "Trunk of left rear wheel speed Wheel speed Odo Edges rear left wheel.";
+CM_ SG_ 293 ESP_WhlOdoEdges_RR "Right rear wheel speed pulse accumulation Wheel speed Odo Edges rear right wheel.";
+CM_ SG_ 293 ESP_WhlOdoEdgesVld_FL "Cumulative effective bit of left front wheel speed pulseValidty of signal 'ESP_WhlOdoEdges_FL'.";
+CM_ SG_ 293 ESP_WhlOdoEdgesVld_FR "Cumulative effective bit of right front wheel speed pulseValidty of signal 'ESP_WhlOdoEdges_FR'.";
+CM_ SG_ 293 ESP_WhlOdoEdgesVld_RL "Effective accumulative value of left rear wheel speed pulse Validty of signal 'ESP_WhlOdoEdges_RL'.";
+CM_ SG_ 293 ESP_WhlOdoEdgesVld_RR "Effective sum of right rear wheel speed pulse Validty of signal 'ESP_WhlOdoEdges_RR'.";
 CM_ SG_ 336 MCU_F_150_CheckSum "Front MCU_150_Message checksum(E2E data ID: 0x29)";
 CM_ SG_ 336 MCU_F_150_AliveCounter "MCU_150_Message Counter FrontMCU_F_150_AliveCounter";
 CM_ SG_ 336 MCU_F_CrtTqVld "Effective torque of front drive motorMotorFTorquevalidflag";
@@ -1899,10 +2026,49 @@ CM_ SG_ 374 TBOX_176_AliveCounter "TBOX_176_message counter";
 CM_ SG_ 374 TBOX_ZAcce "Z Acceleration";
 CM_ SG_ 374 TBOX_ZVelocity "Z Velocity";
 CM_ SG_ 374 TBOX_ZAgrRate "Z Angular Rate";
+CM_ SG_ 375 TBOX_177_CheckSum "TBOX_177_message checksum (E2E Data ID: 0x69)";
+CM_ SG_ 375 TBOX_177_AliveCounter "TBOX_177_message counter";
+CM_ SG_ 375 TBOX_DftlAge "Differential Age";
+CM_ SG_ 375 TBOX_Pitch_A "Pitch";
+CM_ SG_ 375 TBOX_PitchStdDev "Pitch Std Dev";
+CM_ SG_ 376 TBOX_178_CheckSum "TBOX_178_message checksum (E2E Data ID: 0x6A)";
+CM_ SG_ 376 TBOX_178_AliveCounter "TBOX_178_message counter";
+CM_ SG_ 376 TBOX_Roll "Roll";
+CM_ SG_ 376 TBOX_RollStdDev "Roll Std Dev";
 CM_ SG_ 377 TBOX_179_CheckSum "TBOX_179_message checksum (E2E Data ID: 0x6B)";
 CM_ SG_ 377 TBOX_179_AliveCounter "TBOX_179_message counter";
 CM_ SG_ 377 TBOX_Heading "Vehicle heading";
 CM_ SG_ 377 TBOX_HeadingStdDev "Vehicle heading Std Dev";
+CM_ SG_ 440 ESP_1B8_CheckSum "ESP _1B8_Message checksum (E2E data ID: 0xC1)";
+CM_ SG_ 440 ESP_1B8_AliveCounter "EP_1B8_Message counterESP_1B8_AliveCounter";
+CM_ SG_ 440 ESP_ModFbSig "ESP mode feedback signal ESP mode feedback signal";
+CM_ SG_ 440 ESP_ModSwtAllw "Whether ESP allows switching mode ESP Special terrain mode switch allowed";
+CM_ SG_ 440 ESP_ActvVehHldFlg "ESP actively builds the brake stop vehicle flag position Flag whether the vehicle is actively held by ESP pressure built up.";
+CM_ SG_ 440 ESP_VehSecuCdn "Vehicle safety condition .Indicates security states when request security condition.";
+CM_ SG_ 440 ESP_BrkFStsFlg "Whether ESP has brake force Flag whether ESP there is brake force present.";
+CM_ SG_ 440 ESP_CddApOpsDirMovmt "CDD_AP flag for identification of opposite direction motion Flag whether CDDAP recognises an opposite direction movement.";
+CM_ SG_ 440 ESP_VehStopSts "Vehicle stop signal (fully stationary)Flag whether vehicle is in stop.";
+CM_ SG_ 440 ESP_VehStandstillSts "Vehicle stop signal (v < 3 km/h)flag whether vehicle is in standstill.";
+CM_ SG_ 440 ESP_RoadSlopVld "Whether the slope signal is Valid";
+CM_ SG_ 440 ESP_AEBRdy "AEB ready status signal from ESP";
+CM_ SG_ 440 ESPACCRdy "ACC ready status signal from ESP";
+CM_ SG_ 440 ESP_ParkRdy "Park ready status signal from ESP";
+CM_ SG_ 440 ESP_ReAEBRdy "ReAEB ready status signal from ESP";
+CM_ SG_ 440 ESP_SpclTerrainModFltIndcn "ESP all-terrain mode fault indication ATM Available";
+CM_ SG_ 440 ESP_DrvOffStRdy "Does the drive off flag be supported in the current LSMLSM confirmation that all conditions are fullfilled to support parking maneuver";
+CM_ SG_ 440 ESP_TarLSMSts "LSM status of ESP request";
+CM_ SG_ 440 ESP_RoadSlop "Road gradient";
+CM_ SG_ 442 VCU_1BA_CheckSum "VCU_1BA_message counter (E2E data ID: 0x75)";
+CM_ SG_ 442 VCU_1BA_AliveCounter "VCU_1BA_Message counterVCU_1BA_AliveCounter";
+CM_ SG_ 442 VCU_VehConfig "Vehicle Configuration information for MCU_F";
+CM_ SG_ 442 VCU_DrvrAPSPerc "Opening of driver accelerator pedal";
+CM_ SG_ 442 VCU_DrvrAPSPercVld "Effective position of driver accelerator pedal opening";
+CM_ SG_ 442 VCU_WhlTqActVld "VCU wheel end total torque effective position";
+CM_ SG_ 442 VCU_PrkgCmd "Park Lock command";
+CM_ SG_ 442 VCU_Decoup_Rq_Mod "Disconnect request mode";
+CM_ SG_ 442 VCU_WhlTqAct "Total wheel end torque of VCU";
+CM_ SG_ 442 VCU_Decoup_Dyn "Disconnect request value";
+CM_ SG_ 442 VCU_DrvrAPSGrdt "Accelerator pedal gradient";
 CM_ SG_ 448 ADAS_1C0_CheckSum "ADAS_1C0_CheckSum (E2E data ID: 0xC3); Calculation E2E from byte 1~3";
 CM_ SG_ 448 ADAS_1C0_AliveCounter "ADAS_1C0_AliveCounter";
 CM_ SG_ 448 ADAS_LatCtrl_Sts "Lateral control function status";
@@ -2035,6 +2201,23 @@ CM_ SG_ 537 VCU_VehSecureHold "Safety condition requestVehicle secure condition.
 CM_ SG_ 537 VCU_VehSecureRels "Safety condition release requestVehicle secure condition released request.";
 CM_ SG_ 537 VCU_AxReqActv "VCU longitudinal acceleration request activationAxrequest flag.";
 CM_ SG_ 537 VCU_SpclTerrainModReq "VCU all terrain driving mode request";
+CM_ SG_ 588 TBOX_24C_CheckSum "TBOX_24C_message checksum ( 0xA7)TBOX_24C_CheckSum";
+CM_ SG_ 588 TBOX_24C_AliveCounter "TBOX_24C_message counterTBOX_24C_AliveCounter";
+CM_ SG_ 588 TBOX_SatellitesNr_A "Number of Satellites";
+CM_ SG_ 588 TBOX_GNSSReckoningTi_A "GNSS Dead Reckoning Time";
+CM_ SG_ 588 TBOX_HorzAccuracy_A "Estimated Positioning horizontal accuracy";
+CM_ SG_ 588 TBOX_VertAccuracy_A "Estimated Positioning Vertical accuracy";
+CM_ SG_ 588 TBOX_GPSVDOP_A "GPS_VDOP";
+CM_ SG_ 588 TBOX_GPSFixOK_A "GPS FIX valid";
+CM_ SG_ 588 TBOX_GPSHDOP_A "GPS_HDOP";
+CM_ SG_ 588 TBOX_GPSEpochWeekNur_A "GPS_Epoch_TimeStamp_Week Number";
+CM_ SG_ 588 TBOX_GPSEpochTOW_A "GPS_Epoch_TimeStamp_TOW";
+CM_ SG_ 588 TBOX_GPSSpdOverGnd_A "GPS_Speed_Over_Ground";
+CM_ SG_ 588 TBOX_GPSCourseAg_A "GPS_Course_Angle";
+CM_ SG_ 588 TBOX_GPSGeoEllips_A "GPS_dAlt_Geo_vs_Ellips";
+CM_ SG_ 588 TBOX_SysSts_A "System Status";
+CM_ SG_ 588 TBOX_GPSLatDirection_A "GPS_Lat_Direction";
+CM_ SG_ 588 TBOX_GPSLongDirection_A "GPS_Long_Direction";
 CM_ SG_ 592 ICC_SegOffset "The distance from the starting point of the current segment to the starting point of the PathOffset of this segment from start position of the path modulo 8191; Value 8191 is invalid";
 CM_ SG_ 592 ICC_SegMsgType "Identify the message as the segment message";
 CM_ SG_ 592 ICC_SegPathIdx "Index value of path to which this segment belongsValue is Index of path of which this segment is part";
@@ -2095,6 +2278,16 @@ CM_ SG_ 597 ICC_ProfShortDist1 "Distance from the first profile to the second pr
 CM_ SG_ 597 ICC_ProfShortAccurClass "Accuracy of profile values Accuracy of profile value is implementation specific.";
 CM_ SG_ 597 ICC_ProfShortValue0 "Profile value of Offset;Profile value at Offset;a special value (usually 1023) signals an invalid, unknown or N/A value.";
 CM_ SG_ 597 ICC_ProfShortValue1 "Configuration file value of Offset + Distance1;Profile value at Offset+Distance1;a special value (usually 1023) signals an invalid, unknown or N/A value.";
+CM_ SG_ 678 IBS_WakeupStatus "Information if IBS has woken-up the master or not";
+CM_ SG_ 678 IBS_LowVoltage "Voltage lower then defined level (not implemented)";
+CM_ SG_ 678 IBS_PowerOn "IBS Power On in last 2 sec";
+CM_ SG_ 678 IBS_EngineStart "Engine cranking seen";
+CM_ SG_ 678 IBS_Sulfation "Battery sulfation flag";
+CM_ SG_ 678 IBS_BatteryDefect "Battery defect flag";
+CM_ SG_ 678 IBS_SOCUpperTolerance "State of Charge Upper Tolerance";
+CM_ SG_ 678 IBS_SOCLowerTolerance "State of Charge Lower Tolerance";
+CM_ SG_ 678 IBS_CapacityLossTop "Upper capacity loss (reversible)";
+CM_ SG_ 678 IBS_CapacityLossBottom "Lower capacity loss";
 CM_ SG_ 711 ADAS_APASlot5_FrLeCrnr_y "Front left corner y in body frame - slot 5";
 CM_ SG_ 711 ADAS_APASlot5_FrRiCrnr_x "Front right corner x in body frame - slot 5";
 CM_ SG_ 711 ADAS_APASlot5_FrRiCrnr_y "Front right corner y in body frame - slot 5";
@@ -2705,6 +2898,7 @@ CM_ SG_ 883 ECC_DrvrAirOutlMod "Driver Air Outlet Mode";
 CM_ SG_ 883 ECC_PassAirOutlMod "Front passenger air-out mode";
 CM_ SG_ 883 ECC_RemSts "Operating status of remote A/C";
 CM_ SG_ 883 ECC_OTAInhbRdy "OTA pre-condition and Inhibiting of all OTA relevant ECUs";
+CM_ SG_ 903 CRC_HOD_LINADAS_A_01 "HOD_LINADAS_A_01 Checksum (E2E data ID: 0xD5)";
 CM_ SG_ 1137 PLGM_UsrSetTrMaxHei "The maximum opening height of the rear door power set by the user (indicating that the stop height is set by the user. In the power mode, the height of the tailgate will not be greater than this value)Indicate customized maximum height.";
 CM_ SG_ 1137 PLGM_LeTrPosn "Current height of the tailgate provided by the left stayIndicate the trunk position by percentage.";
 CM_ SG_ 1137 PLGM_RiTrPosn "Current height of the tailgate provided by the right stayIndicate the trunk position by percentage.";
@@ -2948,6 +3142,7 @@ CM_ SG_ 1674 CMRR_FR_SwVersS "CMRR_FR software version number and two digits";
 CM_ SG_ 1674 CMRR_FR_PartVers "CMRR_FR part number";
 CM_ SG_ 1674 CMRR_FR_HwVers "CMRR_FR hardware version two digits";
 CM_ SG_ 1674 CMRR_FR_SwVersM "CMRR_FR major software version two digits";
+BA_ "GenMsgCycleTime" BO_ 89 50;
 BA_ "GenMsgCycleTime" BO_ 258 10;
 BA_ "GenMsgCycleTime" BO_ 274 10;
 BA_ "GenMsgCycleTime" BO_ 275 10;
@@ -2958,13 +3153,18 @@ BA_ "GenMsgCycleTime" BO_ 279 10;
 BA_ "GenMsgCycleTime" BO_ 280 10;
 BA_ "GenMsgCycleTime" BO_ 288 10;
 BA_ "GenMsgCycleTime" BO_ 289 10;
+BA_ "GenMsgCycleTime" BO_ 293 10;
 BA_ "GenMsgCycleTime" BO_ 336 10;
 BA_ "GenMsgCycleTime" BO_ 337 10;
 BA_ "GenMsgCycleTime" BO_ 345 100;
 BA_ "GenMsgCycleTime" BO_ 372 100;
 BA_ "GenMsgCycleTime" BO_ 373 100;
 BA_ "GenMsgCycleTime" BO_ 374 100;
+BA_ "GenMsgCycleTime" BO_ 375 100;
+BA_ "GenMsgCycleTime" BO_ 376 100;
 BA_ "GenMsgCycleTime" BO_ 377 100;
+BA_ "GenMsgCycleTime" BO_ 440 20;
+BA_ "GenMsgCycleTime" BO_ 442 10;
 BA_ "GenMsgCycleTime" BO_ 448 10;
 BA_ "GenMsgCycleTime" BO_ 450 10;
 BA_ "GenMsgCycleTime" BO_ 452 10;
@@ -2978,10 +3178,12 @@ BA_ "GenMsgCycleTime" BO_ 527 50;
 BA_ "GenMsgCycleTime" BO_ 528 50;
 BA_ "GenMsgCycleTime" BO_ 532 10;
 BA_ "GenMsgCycleTime" BO_ 537 20;
+BA_ "GenMsgCycleTime" BO_ 588 100;
 BA_ "GenMsgCycleTime" BO_ 592 100;
 BA_ "GenMsgCycleTime" BO_ 593 100;
 BA_ "GenMsgCycleTime" BO_ 594 100;
 BA_ "GenMsgCycleTime" BO_ 597 100;
+BA_ "GenMsgCycleTime" BO_ 678 100;
 BA_ "GenMsgCycleTime" BO_ 711 100;
 BA_ "GenMsgCycleTime" BO_ 714 100;
 BA_ "GenMsgCycleTime" BO_ 717 100;
@@ -3035,6 +3237,7 @@ BA_ "GenMsgCycleTime" BO_ 865 100;
 BA_ "GenMsgCycleTime" BO_ 866 100;
 BA_ "GenMsgCycleTime" BO_ 868 100;
 BA_ "GenMsgCycleTime" BO_ 883 100;
+BA_ "GenMsgCycleTime" BO_ 903 200;
 BA_ "GenMsgCycleTime" BO_ 1137 100;
 BA_ "GenMsgCycleTime" BO_ 1153 100;
 BA_ "GenMsgCycleTime" BO_ 1154 100;
@@ -3051,6 +3254,12 @@ BA_ "GenMsgCycleTime" BO_ 1664 1000;
 BA_ "GenMsgCycleTime" BO_ 1671 1000;
 BA_ "GenMsgCycleTime" BO_ 1673 1000;
 BA_ "GenMsgCycleTime" BO_ 1674 1000;
+VAL_ 89 ACU_FrntCrashOutpSts 0 "no_crash,_level_0" 1 "front_crash_low,_level_1" 2 "front_crash_high,_level_2" 7 "invalid" ;
+VAL_ 89 ACU_RiSideCrashOutpSts 0 "no_crash,_level_0" 1 "right_side_crash_high,_level_2" 2 "unused" 3 "invalid" ;
+VAL_ 89 ACU_LeSideCrashOutpSts 0 "no_crash,_level_0" 1 "left_side_crash_high,_level_2" 2 "unused" 3 "invalid" ;
+VAL_ 89 ACU_RearCrashOutpSts 0 "no_crash,_level_0" 1 "rear_crash_high,_level_2" 2 "unused" 3 "invalid" ;
+VAL_ 89 ACU_RollovrCrashOutpSts 0 "no_crash,_level_0" 1 "rollover_crash,_level_2" 2 "unused" 3 "invalid" ;
+VAL_ 89 ACU_Crash_cfm 0 "no_crash" 1 "crash_happened" 2 "not_used" 3 "invalid" ;
 VAL_ 258 VCU_DrvrFrntMotTqReqVld 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
 VAL_ 258 VCU_DrvrReMotTqReqVld 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
 VAL_ 258 VCU_CoastTqReqVld 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
@@ -3123,6 +3332,10 @@ VAL_ 288 ESP_ActvSig_ABS 0 "ABS_Standby" 1 "ABS_Actually_Operating" ;
 VAL_ 288 ESP_MstCylPVld 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
 VAL_ 288 ESP_MstCylPOffsVld 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
 VAL_ 289 ADAS_LgtCtrl_AccelVld 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
+VAL_ 293 ESP_WhlOdoEdgesVld_FL 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
+VAL_ 293 ESP_WhlOdoEdgesVld_FR 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
+VAL_ 293 ESP_WhlOdoEdgesVld_RL 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
+VAL_ 293 ESP_WhlOdoEdgesVld_RR 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
 VAL_ 336 MCU_F_CrtTqVld 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
 VAL_ 336 MCU_F_CrtRotDir 0 "Standstill" 1 "Forward_rotation_(forward_mode)" 2 "Reverse_(reverse_mode)" 3 "Invalid" ;
 VAL_ 336 MCU_F_CrtSpd 65535 "Invalid" ;
@@ -3152,6 +3365,29 @@ VAL_ 345 ACU_BucSwtStFrntDrvr 0 "Buckled" 1 "Not_Buckled" 2 "Fault" 3 "Invalid" 
 VAL_ 345 ACU_BucSwtStFrntPass 0 "Buckled" 1 "Not_Buckled" 2 "Fault" 3 "Invalid" ;
 VAL_ 345 ACU_SeatTrkPosnSwtFrntDrvr 0 "Seat_not_formost_position" 1 "Seat_formost_position" 2 "Fault" 3 "Invalid" ;
 VAL_ 345 ACU_SeatTrkPosnSwtFrntPass 0 "Seat_not_formost_position" 1 "Seat_formost_position" 2 "Fault" 3 "Invalid" ;
+VAL_ 440 ESP_ModFbSig 0 "Init" 1 "Normal" 2 "Sport" 7 "Invalid" ;
+VAL_ 440 ESP_ModSwtAllw 0 "Not_Allowed" 1 "Allowed" ;
+VAL_ 440 ESP_ActvVehHldFlg 0 "False" 1 "True" ;
+VAL_ 440 ESP_VehSecuCdn 0 "ParkSt_Other" 1 "ParkSt_Reld" 2 "ParkSt_Appld" 3 "ParkSt_Reqd" 4 "ParkSt_ReqToutorOvrdn" ;
+VAL_ 440 ESP_BrkFStsFlg 0 "False" 1 "True" ;
+VAL_ 440 ESP_CddApOpsDirMovmt 0 "False" 1 "True" ;
+VAL_ 440 ESP_VehStopSts 0 "Not_Stop" 1 "Stop" ;
+VAL_ 440 ESP_VehStandstillSts 0 "Not_Standstill" 1 "Standstill" ;
+VAL_ 440 ESP_EPB_BenchMode 0 "Not_Active" 1 "Active" 2 "Reserved" 3 "Invalid" ;
+VAL_ 440 ESP_RoadSlopVld 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
+VAL_ 440 ESP_AEBRdy 0 "Not_ready" 1 "Ready" 2 "Reserved" 3 "Invalid" ;
+VAL_ 440 ESPACCRdy 0 "Not_ready" 1 "Ready" 2 "Reserved" 3 "Invalid" ;
+VAL_ 440 ESP_ParkRdy 0 "Not_ready" 1 "Ready" 2 "Reserved" 3 "Invalid" ;
+VAL_ 440 ESP_ReAEBRdy 0 "Not_ready" 1 "Ready" 2 "Reserved" 3 "Invalid" ;
+VAL_ 440 ESP_SpclTerrainModFltIndcn 0 "Not_Available" 1 "Available" ;
+VAL_ 440 ESP_DrvOffStRdy 0 "False" 1 "True" ;
+VAL_ 440 ESP_TarLSMSts 0 "LSM_Off" 1 "LSM_On" ;
+VAL_ 442 VCU_VehConfig 0 "Init" 1 "FWD" 2 "AWD" ;
+VAL_ 442 VCU_DrvrAPSPercVld 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
+VAL_ 442 VCU_WhlTqActVld 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
+VAL_ 442 VCU_PrkgCmd 0 "Standby" 1 "Parking" 2 "Parking_canceled" 3 "Invalid" ;
+VAL_ 442 VCU_Decoup_Rq_Mod 0 "Init/SNA" 1 "Disconnect" 2 "Connect" 3 "Synchronize_speeds" ;
+VAL_ 442 VCU_DrvrAPSGrdt 255 "Invalid" ;
 VAL_ 448 ADAS_LatCtrl_Sts 0 "Inactive" 1 "Active" 2 "Degraded" 3 "Failure" 4 "Severe_Failure" 5 "Dyno_Mode_On_(controller_inactive)" 6 "Workshop_Mode_On_(controller_inactive)" 7 "Reserved" ;
 VAL_ 448 ADAS_LatCtrl_StsVld 0 "Initializing" 1 "Valid" 2 "Invalid" 3 "Reserved" ;
 VAL_ 448 ADAS_LatCtrl_DrvrOvrd 0 "No_override" 1 "driver_override" ;
@@ -3256,6 +3492,7 @@ VAL_ 537 VCU_VehSecureHold 0 "None" 1 "Vehicle_Secure" ;
 VAL_ 537 VCU_VehSecureRels 0 "None" 1 "Vehicle_Secure_Release" ;
 VAL_ 537 VCU_AxReqActv 0 "No_Request" 1 "Request" 2 "Active" 3 "ACC_driver_override" ;
 VAL_ 537 VCU_SpclTerrainModReq 0 "Initializing" 1 "Normal_request" 2 "Snow_request" 3 "Mud_request" 4 "Sand_request" 5 "Reserved" 6 "Reserved" 7 "Reserved" ;
+VAL_ 588 TBOX_GPSFixOK_A 0 "Invalid" 1 "Valid" ;
 VAL_ 592 ICC_SegOffset 8191 "Invalid" ;
 VAL_ 592 ICC_SegMsgType 0 "System_Specific" 1 "Position" 2 "Segment" 3 "Stub" 4 "Profile_Short" 5 "Profile_Long" 6 "Meta-data" 7 "Reserved" ;
 VAL_ 592 ICC_SegUpdate 0 "False" 1 "True" ;
@@ -3310,6 +3547,16 @@ VAL_ 597 ICC_ProfShortDist1 0 "No_Other_Profile_Values_are_Defined_in_This_Messa
 VAL_ 597 ICC_ProfShortAccurClass 0 "Means_Highest_Accuracy" 1 "Means_Medium_Accuracy" 2 "Means_Lowest_Accuracy" 3 "Indicates_That_Accuracy_is_Unknown" ;
 VAL_ 597 ICC_ProfShortValue0 1023 "Invalid" ;
 VAL_ 597 ICC_ProfShortValue1 1023 "Invalid" ;
+VAL_ 678 IBS_WakeupStatus 0 "No_active_wakeup_demand" 1 "Active_wakeup_demand" 2 "Not_defined" 3 "Signal_not_available_(SNA)" ;
+VAL_ 678 IBS_LowVoltage 0 "Flag_inactive" 1 "Flag_active" ;
+VAL_ 678 IBS_PowerOn 0 "Flag_inactive" 1 "Flag_active" ;
+VAL_ 678 IBS_EngineStart 0 "Flag_inactive" 1 "Flag_active" ;
+VAL_ 678 IBS_Sulfation 0 "Flag_inactive" 1 "Flag_active" ;
+VAL_ 678 IBS_BatteryDefect 0 "Flag_inactive" 1 "Flag_active" ;
+VAL_ 678 IBS_SOCUpperTolerance 255 "SNA" ;
+VAL_ 678 IBS_SOCLowerTolerance 255 "SNA" ;
+VAL_ 678 IBS_CapacityLossTop 255 "SNA" ;
+VAL_ 678 IBS_CapacityLossBottom 255 "SNA" ;
 VAL_ 711 ADAS_APASlot5Typ 0 "Parallel" 1 "Perpendicular" 2 "Fish_bone" 3 "Reserved" ;
 VAL_ 711 ADAS_APASlot5Sid 0 "Left" 1 "Right" ;
 VAL_ 711 ADAS_APASlot5Sts 0 "Open" 1 "Occupied" ;
@@ -3744,6 +3991,12 @@ VAL_ 883 ECC_DrvrAirOutlMod 0 "Reserved" 1 "driver_face_blowing_mode" 2 "driver_
 VAL_ 883 ECC_PassAirOutlMod 0 "Reserved" 1 "front_passenger_face_blowing_mode" 2 "front_passenger_face_blowing/foot_blowing_mode" 3 "Front_passenger_foot_mode" 4 "Front_passenger_foot/window_mode" 5 "Reserved" 6 "Reserved" 7 "Reserved" ;
 VAL_ 883 ECC_RemSts 0 "Standby" 1 "Working" 2 "Fault" 3 "Reserved" ;
 VAL_ 883 ECC_OTAInhbRdy 0 "Initial" 1 "Inhibit" 2 "Not_Inhibit" 3 "Invalid" ;
+VAL_ 903 CRC_HOD_LINADAS_A_01 255 "unavailable" ;
+VAL_ 903 CLK_HOD_LINADAS_A_01 15 "unavailable" ;
+VAL_ 903 HOD_Detection 0 "Unavailable" 1 "Hands-on_detected" 2 "Hands-off_detected" 3 "Error" ;
+VAL_ 903 HOD_ModeStatus 0 "Not_used" 1 "Hands-off_not_detected_touch" 5 "EnergySavingMode" 9 "Hands-off_detected" 13 "Hands-off_not_available" 14 "Hands-off_Error" 15 "Signal_invalid" ;
+VAL_ 903 HOD_Error 0 "No_error" 1 "HOD_EEPROM_ERROR" 2 "HOD_ROM_ERROR" 3 "HOD_WATCHDOG_ERROR" 4 "MCU_VOLTAGE_ERROR_&_HOD_SENSOR_IC_ERROR" 5 "HOD_GUARD_INTERRUPTION_ERROR_1" 6 "HOD_SENSE_INTERRUPTION_ERROR_1" 7 "HOD_CPU_DEFECT_OR_MAT_SHORTAGE_1" 8 "HOD_SENSOR_GND_SHORT" 9 "HOD_CODING_ERROR" 10 "HOD_GENERIC_SYSTEM_ERROR" ;
+VAL_ 903 HOD_Response_Error 0 "No_Response_Error" 1 "Response_Error" ;
 VAL_ 1137 PLGM_UsrSetTrMaxHei 0 "Inactive" 1 "Reserved" 2 "Reserved" 3 "Reserved" 4 "Reserved" 5 "Reserved" 6 "Reserved" 7 "Reserved" 8 "Reserved" 9 "Reserved" 10 "Reserved" 11 "Reserved" 12 "Reserved" 13 "Reserved" 14 "Reserved" 15 "Reserved" 16 "Reserved" 17 "Reserved" 18 "Reserved" 19 "Reserved" 20 "Reserved" 21 "Reserved" 22 "Reserved" 23 "Reserved" 24 "Reserved" 25 "Reserved" 26 "Reserved" 27 "Reserved" 28 "Reserved" 29 "Reserved" 30 "Reserved" 31 "Reserved" 32 "Reserved" 33 "Reserved" 34 "Reserved" 35 "Reserved" 36 "Reserved" 37 "Reserved" 38 "Reserved" 39 "Reserved" 40 "Reserved" 41 "Reserved" 42 "Reserved" 43 "Reserved" 44 "Reserved" 45 "Reserved" 46 "Reserved" 47 "Reserved" 48 "Reserved" 49 "Reserved" 50 "MaxHeight_Setting" 51 "MaxHeight_Setting" 52 "MaxHeight_Setting" 53 "MaxHeight_Setting" 54 "MaxHeight_Setting" 55 "MaxHeight_Setting" 56 "MaxHeight_Setting" 57 "MaxHeight_Setting" 58 "MaxHeight_Setting" 59 "MaxHeight_Setting" 60 "MaxHeight_Setting" 61 "MaxHeight_Setting" 62 "MaxHeight_Setting" 63 "MaxHeight_Setting" 64 "MaxHeight_Setting" 65 "MaxHeight_Setting" 66 "MaxHeight_Setting" 67 "MaxHeight_Setting" 68 "MaxHeight_Setting" 69 "MaxHeight_Setting" 70 "MaxHeight_Setting" 71 "MaxHeight_Setting" 72 "MaxHeight_Setting" 73 "MaxHeight_Setting" 74 "MaxHeight_Setting" 75 "MaxHeight_Setting" 76 "MaxHeight_Setting" 77 "MaxHeight_Setting" 78 "MaxHeight_Setting" 79 "MaxHeight_Setting" 80 "MaxHeight_Setting" 81 "MaxHeight_Setting" 82 "MaxHeight_Setting" 83 "MaxHeight_Setting" 84 "MaxHeight_Setting" 85 "MaxHeight_Setting" 86 "MaxHeight_Setting" 87 "MaxHeight_Setting" 88 "MaxHeight_Setting" 89 "MaxHeight_Setting" 90 "MaxHeight_Setting" 91 "MaxHeight_Setting" 92 "MaxHeight_Setting" 93 "MaxHeight_Setting" 94 "MaxHeight_Setting" 95 "MaxHeight_Setting" 96 "Reserved" 97 "Reserved" 98 "Reserved" 99 "Reserved" 100 "Reserved" 101 "Reserved" 102 "Reserved" 103 "Reserved" 104 "Reserved" 105 "Reserved" 106 "Reserved" 107 "Reserved" 108 "Reserved" 109 "Reserved" 110 "Reserved" 111 "Reserved" 112 "Reserved" 113 "Reserved" 114 "Reserved" 115 "Reserved" 116 "Reserved" 117 "Reserved" 118 "Reserved" 119 "Reserved" 120 "Reserved" 121 "Reserved" 122 "Reserved" 123 "Reserved" 124 "Reserved" 125 "Reserved" 126 "Reserved" 127 "Reserved" 128 "Reserved" 129 "Reserved" 130 "Reserved" 131 "Reserved" 132 "Reserved" 133 "Reserved" 134 "Reserved" 135 "Reserved" 136 "Reserved" 137 "Reserved" 138 "Reserved" 139 "Reserved" 140 "Reserved" 141 "Reserved" 142 "Reserved" 143 "Reserved" 144 "Reserved" 145 "Reserved" 146 "Reserved" 147 "Reserved" 148 "Reserved" 149 "Reserved" 150 "Reserved" 151 "Reserved" 152 "Reserved" 153 "Reserved" 154 "Reserved" 155 "Reserved" 156 "Reserved" 157 "Reserved" 158 "Reserved" 159 "Reserved" 160 "Reserved" 161 "Reserved" 162 "Reserved" 163 "Reserved" 164 "Reserved" 165 "Reserved" 166 "Reserved" 167 "Reserved" 168 "Reserved" 169 "Reserved" 170 "Reserved" 171 "Reserved" 172 "Reserved" 173 "Reserved" 174 "Reserved" 175 "Reserved" 176 "Reserved" 177 "Reserved" 178 "Reserved" 179 "Reserved" 180 "Reserved" 181 "Reserved" 182 "Reserved" 183 "Reserved" 184 "Reserved" 185 "Reserved" 186 "Reserved" 187 "Reserved" 188 "Reserved" 189 "Reserved" 190 "Reserved" 191 "Reserved" 192 "Reserved" 193 "Reserved" 194 "Reserved" 195 "Reserved" 196 "Reserved" 197 "Reserved" 198 "Reserved" 199 "Reserved" 200 "Reserved" 201 "Reserved" 202 "Reserved" 203 "Reserved" 204 "Reserved" 205 "Reserved" 206 "Reserved" 207 "Reserved" 208 "Reserved" 209 "Reserved" 210 "Reserved" 211 "Reserved" 212 "Reserved" 213 "Reserved" 214 "Reserved" 215 "Reserved" 216 "Reserved" 217 "Reserved" 218 "Reserved" 219 "Reserved" 220 "Reserved" 221 "Reserved" 222 "Reserved" 223 "Reserved" 224 "Reserved" 225 "Reserved" 226 "Reserved" 227 "Reserved" 228 "Reserved" 229 "Reserved" 230 "Reserved" 231 "Reserved" 232 "Reserved" 233 "Reserved" 234 "Reserved" 235 "Reserved" 236 "Reserved" 237 "Reserved" 238 "Reserved" 239 "Reserved" 240 "Reserved" 241 "Reserved" 242 "Reserved" 243 "Reserved" 244 "Reserved" 245 "Reserved" 246 "Reserved" 247 "Reserved" 248 "Reserved" 249 "Reserved" 250 "Reserved" 251 "Reserved" 252 "Reserved" 253 "Reserved" 254 "Reserved" 255 "Reserved" ;
 VAL_ 1137 PLGM_LiRemdngReq_BCM 0 "No_Blink" 1 "Open" 2 "Closed" 3 "Set_MaxHeight_Successfully" 4 "Reserved" 5 "Reserved" 6 "Reserved" 7 "Reserved" ;
 VAL_ 1137 PLGM_SoundRemdngReq_EHU 0 "No_whistle" 1 "moving_process_opening" 2 "Set_maxHeight_successfully" 3 "For_Anti-pinch" 4 "moving_process_closing" 5 "Key_fob/smartphone_in_trunk" 6 "Reserved" 7 "Reserved" ;

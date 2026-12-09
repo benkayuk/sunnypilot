@@ -48,7 +48,7 @@ from openpilot.sunnypilot.webhud.mdns import MdnsPublisher, ipv4_interfaces
 from openpilot.sunnypilot.webhud.navturn import NavTurnPublisher
 from openpilot.sunnypilot.webhud.paths import STATIC_DIR, STATIC_FILES, STATIC_ROOTS
 from openpilot.sunnypilot.webhud.sources import LiveSource, ReplaySource, list_routes
-from openpilot.sunnypilot.webhud.state import StreamBuilder, merge_ticks
+from openpilot.sunnypilot.webhud.state import BUS_PT, StreamBuilder, merge_ticks
 from openpilot.sunnypilot.webhud.video import VideoHub, VideoViewer
 from openpilot.sunnypilot.webhud.websocket import WebSocket, accept_key
 from openpilot.sunnypilot.webhud.maptiles import MapFeatures, MapPrefetch, MapTiles, parse_features_path, parse_tile_path
@@ -169,6 +169,9 @@ class Client:
     self._extra: queue.SimpleQueue[str] = queue.SimpleQueue()
     self._cv = threading.Condition()
     self.alive = True
+    # the IDs this viewer wants from the vehicle bus (bus 0) while live, or None for all of them: the Android app
+    # reads most of that bus on IBUS itself and asks for only what it can't get there ({type: want})
+    self.bus0: frozenset[int] | None = None
     threading.Thread(target=self._sender, name="webhud-send", daemon=True).start()
 
   def push_tick(self, tick: dict) -> None:
@@ -193,9 +196,22 @@ class Client:
           self.ws.send_text(self._extra.get_nowait())
         if tick is not None:
           tick.pop("_ticks", None)
+          tick = self._filter(tick)
           self.ws.send_text(json.dumps({"type": "tick", "data": tick}, separators=(",", ":")))
       except Exception:
         self.close()
+
+  def _filter(self, tick: dict) -> dict:
+    """The tick less the vehicle-bus frames this viewer didn't ask for (live only: a replay is shown whole)."""
+    bus0 = self.bus0
+    if bus0 is None or tick.get("mode") != "live" or not tick.get("can"):
+      return tick
+    can = []
+    for t, frames in tick["can"]:
+      kept = [f for f in frames if f[1] != BUS_PT or f[0] in bus0]
+      if kept:
+        can.append([t, kept])
+    return {**tick, "can": can}
 
   def close(self) -> None:
     self.alive = False
@@ -672,6 +688,18 @@ class HudHandler(BaseHTTPRequestHandler):
       replay_command(self.server.engine, data)
     elif kind == "ping":
       client.push(json.dumps({"type": "pong", "t": data.get("t")}))
+    elif kind == "want":
+      want_bus0(self.server.engine, client, data.get("bus0"))
+
+
+def want_bus0(engine: Engine, client: Client, ids) -> None:
+  """{type: want, bus0: [ids] | null}: what the viewer wants from the vehicle bus while live. Going back to all of
+  it, the viewer gets a snapshot, so it has the messages it hadn't been getting at once."""
+  if isinstance(ids, list):
+    client.bus0 = frozenset(int(x) for x in ids[:1024] if isinstance(x, int) and not isinstance(x, bool) and 0 <= x < 0x800)
+  elif ids is None and client.bus0 is not None:
+    client.bus0 = None
+    engine.command("snapshot", client)
 
 
 def status_payload(server: HudServer) -> dict:
