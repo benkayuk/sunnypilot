@@ -191,12 +191,13 @@ class TestServer(OpenpilotTestCase):
     assert self.request("PUT", "/api/params", {"FiskerAdasAutoCountry": "France"})[0] == 400
 
   def test_override_torque_param(self):
-    # the takeover torque (OceanScape's slider): 1.5-6.4 Nm, 6.5 = the EPS's own; writable while the car moves
+    # the takeover torque (the OceanScape takeover slider): 1.0-6.4 Nm, 6.5 = the EPS's own; writable while the car moves
     self.server.engine.monitor.moving = True
     status, out, _ = self.request("PUT", "/api/params", {"FiskerOverrideTorque": 4.2})
     assert status == 200 and json.loads(out)["FiskerOverrideTorque"] == 4.2
     assert self.request("PUT", "/api/params", {"FiskerOverrideTorque": 6.5})[0] == 200
-    for bad in (1.4, 6.6, "nan"):
+    assert self.request("PUT", "/api/params", {"FiskerOverrideTorque": 1.0})[0] == 200
+    for bad in (0.9, 6.6, "nan"):
       assert self.request("PUT", "/api/params", {"FiskerOverrideTorque": bad})[0] == 400
 
   def test_ssh_keys(self):
