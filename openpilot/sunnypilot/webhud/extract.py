@@ -263,6 +263,8 @@ def car_state_sp(cs) -> dict:
       "distance": _f(_g(rt, "distance"), 1),
       "fromNavApp": bool(_g(rt, "fromNavApp", False)),
     } if direction and direction != "none" else None,
+    # the driver has taken the wheel while lateral is engaged ("You Are Steering"): OceanScape's wheel turns orange
+    "steeringYielded": bool(_g(cs, "steeringYielded", False)),
   }
 
 
