@@ -38,6 +38,19 @@ def speed_limit_adjust_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.
     Priority.LOW, VisualAlert.none, AudibleAlert.none, 4.)
 
 
+def takeover_held_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  # the car port takes over once its ADAS has had time to start and the car is stopped
+  if CS.standstill:
+    text_1, text_2 = "Car Still Starting", "sunnypilot will be ready within 30 seconds"
+  else:
+    text_1, text_2 = "Stop the Car Once", "sunnypilot can't engage until you do"
+  return Alert(
+    text_1,
+    text_2,
+    AlertStatus.userPrompt, AlertSize.mid,
+    Priority.MID, VisualAlert.none, AudibleAlert.refuse, 4.)
+
+
 def speed_limit_pre_active_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
   speed_conv = CV.MS_TO_KPH if metric else CV.MS_TO_MPH
   v_cruise_cluster = CS.vCruiseCluster
@@ -302,6 +315,11 @@ EVENTS_SP: dict[int, dict[str, Alert | AlertCallbackType]] = {
   },
 
   EventNameSP.takeoverHeld: {
-    ET.NO_ENTRY: NoEntryAlert("Waiting for Car Systems to Start"),
+    ET.NO_ENTRY: takeover_held_alert,
+  },
+
+  # sunnypilot doesn't see an attempt to engage while the car is as stock, so NO_ENTRY alone never shows
+  EventNameSP.takeoverHeldPress: {
+    ET.PERMANENT: takeover_held_alert,
   },
 }

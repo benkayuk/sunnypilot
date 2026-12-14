@@ -360,6 +360,7 @@ struct OnroadEventSP @0xda96579883444c35 {
     stopAssistSlowing @29;
     stopAssistBrake @30;
     takeoverHeld @31;
+    takeoverHeldPress @32;  # the driver pressed a button to engage during takeoverHeld
   }
 }
 

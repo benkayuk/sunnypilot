@@ -404,6 +404,9 @@ class SelfdriveD(CruiseHelper):
     if self.sm['carStateSP'].takeoverHeld:
       self.last_takeover_held_frame = self.sm.frame
       self.events_sp.add(custom.OnroadEventSP.EventName.takeoverHeld)
+      # say why nothing engages when the driver tries to
+      if any(be.pressed and be.type in (ButtonType.mainCruise, ButtonType.setCruise, ButtonType.lkas) for be in CS.buttonEvents):
+        self.events_sp.add(custom.OnroadEventSP.EventName.takeoverHeldPress)
     # pandad switches the panda's safety mode up to ~0.2 s after the hold ends
     takeover_settling = self.sm.frame - self.last_takeover_held_frame < int(2. / DT_CTRL)
 
