@@ -14,6 +14,13 @@ class TestSecocStartup(unittest.TestCase):
     self.params = Mock()
     self.params.get.return_value = None
     self.params.get_bool.return_value = False  # FiskerSecocProbe off unless a test turns it on
+    # Mirror real Params type-checking: FiskerSecocProbe is a BOOL, so put() (which
+    # takes strings) must reject it the way the device does. This catches a plain
+    # put("FiskerSecocProbe", "0"), which crashes card at startup.
+    def _put(key, *a, **k):
+      if key == 'FiskerSecocProbe':
+        raise TypeError("Type mismatch while writing param: use put_bool for a BOOL")
+    self.params.put.side_effect = _put
     self.recv, self.send = Mock(), Mock()
 
   def configure(self, recovered=None, cached='', replay=False, controller_available=True):
@@ -85,14 +92,16 @@ class TestSecocStartup(unittest.TestCase):
     self.assertTrue(self.CI.CP.secOcKeyAvailable)
     self.assertEqual(self.CI.CS.secoc_key, KEY)
     self.params.put.assert_any_call('SecOCKey', KEY.hex(), block=True)
-    self.params.put.assert_any_call('FiskerSecocProbe', '0')
+    # Flag cleared with put_bool (a BOOL param); never put() with a string.
+    self.params.put_bool.assert_called_once_with('FiskerSecocProbe', False)
 
   def test_probe_with_no_key_still_runs_and_stays_blocked(self):
     # Dead-MRR car: nothing recovered, probe still runs (no reference), controls stay blocked.
     probe = self.configure_probe(recovered=None)
     probe.assert_called_once_with(self.recv, self.send, None)
     self.assertFalse(self.CI.CP.secOcKeyAvailable)
-    self.params.put.assert_called_once_with('FiskerSecocProbe', '0')
+    self.params.put.assert_not_called()  # no SecOCKey write, and the flag is not a put()
+    self.params.put_bool.assert_called_once_with('FiskerSecocProbe', False)
 
   def test_probe_failure_never_blocks_startup(self):
     # A probe exception is swallowed: startup completes, key still loads, flag cleared.
@@ -102,7 +111,7 @@ class TestSecocStartup(unittest.TestCase):
       self.configure()  # must not raise
     self.assertTrue(self.CI.CP.secOcKeyAvailable)
     self.assertEqual(self.CI.CS.secoc_key, KEY)
-    self.params.put.assert_called_with('FiskerSecocProbe', '0')
+    self.params.put_bool.assert_called_once_with('FiskerSecocProbe', False)
 
   def test_probe_skipped_for_passive_replay_or_other_brand(self):
     self.configure_probe(replay=True).assert_not_called()

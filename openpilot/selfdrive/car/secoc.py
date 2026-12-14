@@ -67,4 +67,6 @@ def configure_secoc_key(CI, params, can_recv, can_send, *, controller_available:
     except Exception:
       carlog.warning("Fisker SecOC probe failed; startup continues")
     finally:
-      params.put("FiskerSecocProbe", "0")
+      # FiskerSecocProbe is a BOOL param; it must be cleared with put_bool. Writing
+      # a string here raises a type mismatch that would crash card at startup.
+      params.put_bool("FiskerSecocProbe", False)
