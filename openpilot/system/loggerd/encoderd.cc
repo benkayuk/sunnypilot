@@ -168,7 +168,7 @@ void encoderd_thread(const LogCameraInfo (&cameras)[N]) {
     for (auto stream : streams) {
       auto it = std::find_if(std::begin(cameras), std::end(cameras),
                              [stream](auto &cam) { return cam.stream_type == stream; });
-      assert(it != std::end(cameras));
+      if (it == std::end(cameras)) continue;  // not encoded in this mode (--stream --no-cabin)
       ++s.max_waiting;
       encoder_threads.push_back(std::thread(encoder_thread, &s, *it));
     }
@@ -209,17 +209,24 @@ int main(int argc, char* argv[]) {
     }
   }
 #endif
+  // the web HUD's camera view (sunnypilot/webhud/video.py): comma's livestream without the cabin camera
+  const bool no_cabin = argc > 2 && std::string(argv[1]) == "--stream" && std::string(argv[2]) == "--no-cabin";
   if (!Hardware::PC()) {
     int ret;
-    ret = util::set_realtime_priority(52);
+    // it's opened while driving: keep its start-up and its load off pandad's core, below the driving processes
+    ret = util::set_realtime_priority(no_cabin ? 5 : 52);
     assert(ret == 0);
-    ret = util::set_core_affinity({3});
+    ret = util::set_core_affinity(no_cabin ? std::vector<int>{0, 1, 2} : std::vector<int>{3});
     assert(ret == 0);
   }
   if (argc > 1) {
     std::string arg1(argv[1]);
     if (arg1 == "--stream") {
-      encoderd_thread(stream_cameras_logged);
+      if (no_cabin) {
+        encoderd_thread(stream_road_cameras_logged);
+      } else {
+        encoderd_thread(stream_cameras_logged);
+      }
     } else {
       LOGE("Argument '%s' is not supported", arg1.c_str());
     }

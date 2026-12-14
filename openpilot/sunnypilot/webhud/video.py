@@ -9,7 +9,7 @@ on a WebSocket of its own (`/video`).
 
 The video is the livestream encoder's output (encoderd --stream: 1280x720 H.264, a keyframe every 5
 frames), passed through as it is. While a viewer is watching, `WebHudVideo` is set and the manager runs
-camerad and stream_encoderd (process_config.py), onroad too; once the last viewer has been gone for
+camerad and webhud_encoderd (process_config.py), onroad too; once the last viewer has been gone for
 LINGER_S it is cleared again. Nothing is drawn here: the page decodes the frames (WebCodecs) and draws
 the model's path, lane lines, road edges and leads over them, matched by frame id, with the projection
 sent here (`calib`), the way selfdrive/ui's augmented road view and model renderer do it.
@@ -422,7 +422,7 @@ class VideoHub:
       return
     import openpilot.cereal.messaging as messaging
     self._poller = messaging.Poller()
-    self._socks = {cam: messaging.sub_sock(CAMERA_SOURCES[cam][0], poller=self._poller, conflate=False) for cam in CAMERAS}
+    self._socks = {}
     self._sm = messaging.SubMaster(OVERLAY_SERVICES + HUD_SERVICES)
     self.error = None
     try:   # carParams is published rarely; the UI reads the param too
@@ -437,13 +437,21 @@ class VideoHub:
   def _close_socks(self) -> None:
     self._socks, self._poller, self._sm = {}, None, None
 
+  def _subscribe(self, wanted: set[str]) -> None:
+    """Only the cameras being watched: the other one's frames would be copied and parsed for nothing."""
+    if wanted == set(self._socks):
+      return
+    import openpilot.cereal.messaging as messaging
+    self._poller = messaging.Poller()   # a poller can't drop a socket
+    self._socks = {cam: messaging.sub_sock(CAMERA_SOURCES[cam][0], poller=self._poller, conflate=False)
+                   for cam in CAMERAS if cam in wanted}
+
   def _step(self, wanted: set[str]) -> None:
     import openpilot.cereal.messaging as messaging
+    self._subscribe(wanted)
     self._poller.poll(25)
     for cam, sock in self._socks.items():
       for msg in messaging.drain_sock(sock):
-        if cam not in wanted:
-          continue
         data = getattr(msg, msg.which())
         if data.width and (data.width, data.height) != self._sizes.get(cam):
           self._sizes[cam] = (data.width, data.height)

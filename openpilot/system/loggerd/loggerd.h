@@ -197,3 +197,4 @@ const LogCameraInfo stream_cabin_camera_info{
 
 const LogCameraInfo cameras_logged[] = {narrow_road_camera_info, wide_road_camera_info, cabin_camera_info};
 const LogCameraInfo stream_cameras_logged[] = {stream_road_camera_info, stream_wide_road_camera_info, stream_cabin_camera_info};
+const LogCameraInfo stream_road_cameras_logged[] = {stream_road_camera_info, stream_wide_road_camera_info};  // the web HUD: no cabin

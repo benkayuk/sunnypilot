@@ -26,8 +26,9 @@ model's path, lane lines, road edges and leads, with the camera projection from 
 the comma 4 screen's state (`hud`: the status that colours it, set speed, steering angle and torque, the alert,
 driver monitoring, blind spots, the model's confidence) about 20 times a second, so the page can mirror it. The page
 decodes the video (WebCodecs) and draws the overlay itself, matched to each frame by frame id. While a
-viewer is connected `WebHudVideo` is set, and the manager runs camerad and `stream_encoderd` for it, onroad
-too (comma's own livestream stops at ignition); 10 s after the last viewer leaves it is cleared again.
+viewer is connected `WebHudVideo` is set, and the manager runs camerad and `webhud_encoderd` for it (the
+livestream encoder without the cabin camera, which the view never shows), onroad too (comma's own livestream
+stops at ignition); 10 s after the last viewer leaves it is cleared again.
 
 **It serves no page.** The Android app carries the page in its APK and relays `/api` and `/ws` here; on
 a PC, `python3 serve.py --bridge sunnypilot.local` in the Oceanfront View checkout does the same. `/`
@@ -43,6 +44,7 @@ serves the page as well (`/`, `/vendor/`, `/models/`, `/dbc/` from that checkout
 | File | Role |
 |------|------|
 | `server.py` | Process entry point (`webhud` in process_config). stdlib `http.server` + WebSocket, 20 Hz tick stream (raw frames + service extracts), REST API, the DBCs as static files. |
+| `dash_filter.py` | Hides the false ADAS warnings (ADAS_0x317) the panda hides from the dash, so the HUD matches it. |
 | `state.py`, `extract.py` | `StreamBuilder`: the frames and service extracts gathered since the last tick, and the latest of each for a viewer that just connected; the extractors turn openpilot/sunnypilot services into compact JSON. |
 | `sources.py` | Live (cereal `can` + services) and rlog/qlog replay (zst/bz2, multi-segment, seek, speed). |
 | `demo.py` | Synthetic drive that encodes real ADASBUS frames: `server.py --demo` or *Playback → Play demo drive* in the HUD. |
