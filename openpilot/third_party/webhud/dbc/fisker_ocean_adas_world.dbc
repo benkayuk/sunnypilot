@@ -1536,6 +1536,29 @@ BO_ 1319 ADAS_0x527: 8 ADAS
  SG_ ADAS_DMS_IRSts : 47|1@0+ (1,0) [0|1] ""  GW
  SG_ ADAS_DCAA_FrameIndex : 55|12@0+ (1,0) [0|4095] ""  GW
 
+BO_ 1321 ICC_0x529: 8 GW
+ SG_ ICC_CtrlSts_NFC : 0|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_CtrlSts_PWC : 1|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_DispUnit : 3|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_ReOperPanSwtCmd : 4|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_ReOperPanSwtSts : 5|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_SteerWhlPhnKeyBackLi : 7|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ICC_BackgndBriLvl : 11|4@0+ (1,0) [0|15] ""  ADAS
+ SG_ ICC_TempUnit : 15|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_V2G_Ena : 19|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_V2H_Ena : 20|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_V2V_Ena : 21|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_V2L_ChrgPortEna : 22|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_V2L_TrEna : 23|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_ReOperPanLockCmd : 33|1@0+ (1,0) [0|1] ""  ADAS
+ SG_ ICC_RollingCounter : 39|5@0+ (1,0) [0|31] ""  ADAS
+ SG_ ICC_WiprSrvPosn : 41|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ICC_SpclTerrainModReq : 44|3@0+ (1,0) [0|7] ""  ADAS
+ SG_ ICC_NavOnSts : 46|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ICC_DoorCtrlSwtSts : 49|2@0+ (1,0) [0|3] ""  ADAS
+ SG_ ICC_CrtLanguage : 55|6@0+ (1,0) [0|63] ""  ADAS
+ SG_ ICC_NavBarShift : 62|7@0+ (1,0) [0|100] ""  ADAS
+
 BO_ 1322 ICC_0x52A: 8 GW
  SG_ ICC_0x52A_CheckSum : 7|8@0+ (1,0) [0|255] ""  ADAS,FCM
  SG_ ICC_0x52A_AliveCounter : 11|4@0+ (1,0) [0|14] ""  ADAS,FCM
@@ -3085,6 +3108,25 @@ CM_ SG_ 1319 ADAS_DCAA_DrvrDrowsinessLvl "Driver Drowsiness level based on Karol
 CM_ SG_ 1319 ADAS_DMSDrvrDetn "DMS drivier detection";
 CM_ SG_ 1319 ADAS_DMS_IRSts "DMS IR status";
 CM_ SG_ 1319 ADAS_DCAA_FrameIndex "DCAA frame Index";
+CM_ SG_ 1321 ICC_CtrlSts_NFC "NFC state switch";
+CM_ SG_ 1321 ICC_CtrlSts_PWC "Wireless charge state switch";
+CM_ SG_ 1321 ICC_DispUnit "meters display units";
+CM_ SG_ 1321 ICC_SteerWhlPhnKeyBackLi "Steering wheel phone button backlight";
+CM_ SG_ 1321 ICC_BackgndBriLvl "Brightness level of background lightLight intensity level.";
+CM_ SG_ 1321 ICC_TempUnit "Temperature Unit Setting";
+CM_ SG_ 1321 ICC_V2G_Ena "ICC_V2GEnable";
+CM_ SG_ 1321 ICC_V2H_Ena "ICC_V2HEnable";
+CM_ SG_ 1321 ICC_V2V_Ena "ICC_V2VEnable";
+CM_ SG_ 1321 ICC_V2L_ChrgPortEna "ICC_V2LChargePortEnable";
+CM_ SG_ 1321 ICC_V2L_TrEna "ICC_V2LTrunkEnable";
+CM_ SG_ 1321 ICC_ReOperPanLockCmd "Rear operating panel locking instruction";
+CM_ SG_ 1321 ICC_RollingCounter "Rolling counter";
+CM_ SG_ 1321 ICC_WiprSrvPosn "Wiper service location";
+CM_ SG_ 1321 ICC_SpclTerrainModReq "ICC all terrain driving mode request";
+CM_ SG_ 1321 ICC_NavOnSts "Navigation ON state";
+CM_ SG_ 1321 ICC_DoorCtrlSwtSts "Door control switch state";
+CM_ SG_ 1321 ICC_CrtLanguage "ICC current language";
+CM_ SG_ 1321 ICC_NavBarShift "Navigation bar gear value";
 CM_ SG_ 1322 ICC_0x52A_CheckSum "ICC_0x52A_CheckSum (E2E Data ID: 0xF5)";
 CM_ SG_ 1322 ICC_0x52A_AliveCounter "ICC_0x52A_AliveCounter";
 CM_ SG_ 1322 ICC_FACM_DynmcSenstvty "This signal indicates if dynamic sensitivity is enabled by user";
@@ -3246,6 +3288,7 @@ BA_ "GenMsgCycleTime" BO_ 1300 50;
 BA_ "GenMsgCycleTime" BO_ 1317 100;
 BA_ "GenMsgCycleTime" BO_ 1318 100;
 BA_ "GenMsgCycleTime" BO_ 1319 100;
+BA_ "GenMsgCycleTime" BO_ 1321 100;
 BA_ "GenMsgCycleTime" BO_ 1322 200;
 BA_ "GenMsgCycleTime" BO_ 1329 100;
 BA_ "GenMsgCycleTime" BO_ 1625 1000;
@@ -4185,6 +4228,27 @@ VAL_ 1319 ADAS_DCAA_DrvrAttentionVld 0 "No_confidence" 1 "Low_confidence" 2 "Med
 VAL_ 1319 ADAS_DCAA_DrvrDrowsinessLvl 0 "No_level_deteced" 1 "Extremely_Alert" 2 "Very_Alert" 3 "Alert" 4 "Rather_alert" 5 "Neither_alert_nor_sleepy" 6 "Some_signs_of_sleepiness" 7 "Sleepy_no_effort_to_keep_awake" 8 "Sleepy_some_effort_to_keep_awake" 9 "Very_sleepy_great_effort_to_keep_awake_fighting_sleep" 10 "reserved" 11 "reserved" 12 "reserved" 13 "reserved" 14 "reserved" 15 "reserved" ;
 VAL_ 1319 ADAS_DMSDrvrDetn 0 "Inactive" 1 "Unknown" 2 "No_Driver" 3 "Fake_Driver" 4 "Real_Driver" 5 "Real_Driver_Fake_Eyes" 6 "Possible_Driver" 7 "Faulty" ;
 VAL_ 1319 ADAS_DMS_IRSts 0 "Inactive" 1 "Active" ;
+VAL_ 1321 ICC_CtrlSts_NFC 0 "Closed" 1 "Open" ;
+VAL_ 1321 ICC_CtrlSts_PWC 0 "Closed" 1 "Open" ;
+VAL_ 1321 ICC_DispUnit 0 "KM_(metric_km)" 1 "mi_(miles)" ;
+VAL_ 1321 ICC_ReOperPanSwtCmd 0 "off" 1 "on" ;
+VAL_ 1321 ICC_ReOperPanSwtSts 0 "off" 1 "on" ;
+VAL_ 1321 ICC_SteerWhlPhnKeyBackLi 0 "Normal_state" 1 "Incoming_Call" 2 "Call_Bluetooth_Call_Call_Call" 3 "Reserved" ;
+VAL_ 1321 ICC_BackgndBriLvl 0 "Level_0" 1 "Level_1" 2 "Level_2" 3 "Level_3" 4 "Level_4" 5 "Level_5" 6 "Level_6" 7 "Level_7" 8 "Level_8" 9 "Level_9" 10 "Level_10" ;
+VAL_ 1321 ICC_TempUnit 0 "Celsius" 1 "Fahrnheit" ;
+VAL_ 1321 ICC_V2G_Ena 0 "No" 1 "Yes" ;
+VAL_ 1321 ICC_V2H_Ena 0 "No" 1 "Yes" ;
+VAL_ 1321 ICC_V2V_Ena 0 "No" 1 "Yes" ;
+VAL_ 1321 ICC_V2L_ChrgPortEna 0 "No" 1 "Yes" ;
+VAL_ 1321 ICC_V2L_TrEna 0 "No" 1 "Yes" ;
+VAL_ 1321 ICC_ReOperPanLockCmd 0 "Not_ON" 1 "On" ;
+VAL_ 1321 ICC_RollingCounter 0 "0" 1 "1" 2 "2" 3 "3" 4 "4" 5 "5" 6 "6" 7 "7" 8 "8" 9 "9" 10 "10" 11 "11" 12 "12" 13 "13" 14 "14" 15 "15" ;
+VAL_ 1321 ICC_WiprSrvPosn 0 "Inactive" 1 "On" 2 "Off" 3 "Reserved" ;
+VAL_ 1321 ICC_SpclTerrainModReq 0 "Initial_value" 1 "All_terrain_mode_OFF" 2 "Snow_mode_request" 3 "Mud_mode_request" 4 "Sand_mode_request" ;
+VAL_ 1321 ICC_NavOnSts 0 "Guisance_Active" 1 "Guisance_Inactive" ;
+VAL_ 1321 ICC_DoorCtrlSwtSts 0 "Default" 1 "Inactive" 2 "Active" 3 "Reserved" ;
+VAL_ 1321 ICC_CrtLanguage 0 "English_(US)" 1 "Spanish_(MX)" 2 "French_(CA)" 3 "English_(CA)" 4 "English_(GB)" 5 "German_(DE)" 6 "German_(AUS)" 7 "Norwegian" 8 "Sami" 9 "Swedish" 10 "Danish" 11 "French_(FR)" 12 "Dutch_(NL)" 13 "Dutch_(B)" 14 "Spanish_(SP)" 15 "Italian" 16 "Portuguese" 17 "Polish" 18 "Russian" 19 "Turkish" 20 "Japanese" 21 "Mandarin_(Modern)" 22 "Mandarin_(Traditional)" 23 "Cantonese" 24 "English_(AUS)" 25 "Hebrew" 26 "Arabic" 27 "Korean" 28 "Hindi" ;
+VAL_ 1321 ICC_NavBarShift 0 "No_Display" ;
 VAL_ 1322 ICC_FACM_DynmcSenstvty 0 "On" 1 "Off" ;
 VAL_ 1322 ICC_UsrProfTiGapSet 0 "Invalid" 1 "TimeGap_1_shortest" 2 "TimeGap_2" 3 "TimeGap_3" 4 "TimeGap_4_longest" 5 "Reserved" 6 "Reserved" 7 "Reserved" ;
 VAL_ 1322 ICC_LKA_Setting 0 "Off" 1 "Warning_only" 2 "Warning_and_Steering" 3 "Reserved" ;
