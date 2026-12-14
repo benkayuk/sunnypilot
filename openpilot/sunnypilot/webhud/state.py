@@ -15,6 +15,7 @@ Tick shape (JSON, the page's worker takes it apart):
 """
 import os
 
+from openpilot.sunnypilot.webhud.dash_filter import WATCHED, DashFilter
 from openpilot.sunnypilot.webhud.dbc import DBC
 from openpilot.sunnypilot.webhud.extract import EXTRACTORS
 from openpilot.sunnypilot.webhud.paths import DBC_PATH, RADAR_DBC_PATH
@@ -54,6 +55,7 @@ class StreamBuilder:
     self.thinned: dict[tuple[int, int], tuple[float, str]] = {}   # (addr, bus) -> (t, hex), the latest this tick
     self.op_updates: list = []
     self.pending_reset = False
+    self.dash_filter = DashFilter()   # hides the false ADAS warnings the panda hides from the dash
 
   def reset(self) -> None:
     self.services.clear()
@@ -63,6 +65,7 @@ class StreamBuilder:
     self.thinned = {}
     self.op_updates = []
     self.pending_reset = True
+    self.dash_filter = DashFilter()
     self.t = 0.0
 
   @property
@@ -86,6 +89,8 @@ class StreamBuilder:
     kept = []
     latest, thinned = self.latest, self.thinned
     for addr, data, src in frames:
+      if addr in WATCHED and src in (BUS_PT, BUS_CAM):
+        data = self.dash_filter.feed(addr, data, src, t)
       if self._keep(addr, data, src):
         if addr in THINNED and src != BUS_RADAR:
           thinned[(addr, src)] = (t, data.hex())
