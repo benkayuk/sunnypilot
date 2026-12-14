@@ -24,7 +24,7 @@ class TestTakeoverHeldAlert(OpenpilotTestCase):
 
   def test_says_what_to_do(self) -> None:
     for event, event_type in ((EventNameSP.takeoverHeldPress, ET.PERMANENT), (EventNameSP.takeoverHeld, ET.NO_ENTRY)):
-      assert self.alert(event, event_type, standstill=False).alert_text_1 == "Stop the Car Once"
+      assert self.alert(event, event_type, standstill=False).alert_text_1 == "sunnypilot Not Ready Yet"
       assert self.alert(event, event_type, standstill=True).alert_text_1 == "Car Still Starting"
 
   def test_silent_without_a_press(self) -> None:

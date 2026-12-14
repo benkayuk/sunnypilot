@@ -39,11 +39,11 @@ def speed_limit_adjust_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.
 
 
 def takeover_held_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
-  # the car port takes over once its ADAS has had time to start and the car is stopped
+  # the car port takes over once its ADAS has had time to start and the car is stopped or driving steadily
   if CS.standstill:
     text_1, text_2 = "Car Still Starting", "sunnypilot will be ready within 30 seconds"
   else:
-    text_1, text_2 = "Stop the Car Once", "sunnypilot can't engage until you do"
+    text_1, text_2 = "sunnypilot Not Ready Yet", "Drive straight without braking, or stop once"
   return Alert(
     text_1,
     text_2,
