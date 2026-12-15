@@ -284,6 +284,8 @@ class LiveSource:
     self.builder = builder
     self.sm = None
     self.can_sock = None
+    self.reader = None
+    self.pt_wanted: frozenset[int] | None = None   # the vehicle-bus IDs any viewer wants, None for all
 
   def start(self) -> None:
     import openpilot.cereal.messaging as messaging
@@ -302,12 +304,16 @@ class LiveSource:
 
   def tick(self) -> None:
     import openpilot.cereal.messaging as messaging
-    from openpilot.selfdrive.pandad import can_capnp_to_list
     assert self.sm is not None
     raw = messaging.drain_sock_raw(self.can_sock, wait_for_one=False)
     if raw:
-      for nanos, frames in can_capnp_to_list(raw):
-        self.builder.feed_can(frames, nanos * 1e-9)
+      if self.reader is None:
+        from openpilot.sunnypilot.webhud.canread import CanReader
+        self.reader = CanReader()
+      # only the frames the page can use are read at all: no TX echoes, no IDs it doesn't decode
+      pt_wanted = self.pt_wanted
+      for nanos, frames in self.reader.read(raw, self.builder.can_keep):
+        self.builder.feed_can(frames, nanos * 1e-9, pt_wanted)
     self.sm.update(0)
     for s in SERVICES:
       if self.sm.updated[s]:

@@ -81,8 +81,14 @@ class StreamBuilder:
       return addr not in RADAR_SLOTS or bool(data[3] or data[4])
     return False   # 128+ are TX echoes / blocked frames
 
-  def feed_can(self, frames, t: float) -> None:
-    """frames: iterable of (address, data, src) as produced by can_capnp_to_list."""
+  @property
+  def can_keep(self) -> dict[int, frozenset[int]]:
+    """By bus, the IDs _keep can take: what a CAN reader need not build at all."""
+    return {BUS_PT: self.wanted, BUS_CAM: self.wanted, BUS_RADAR: self.radar_wanted}
+
+  def feed_can(self, frames, t: float, pt_wanted: frozenset[int] | None = None) -> None:
+    """frames: iterable of (address, data, src) as produced by can_capnp_to_list. pt_wanted: the vehicle-bus IDs
+    any viewer wants (None for all): the rest still update `latest`, for snapshots, but go in no tick."""
     self.t = max(self.t, t)
     if not self.fisker:
       return
@@ -92,11 +98,13 @@ class StreamBuilder:
       if addr in WATCHED and src in (BUS_PT, BUS_CAM):
         data = self.dash_filter.feed(addr, data, src, t)
       if self._keep(addr, data, src):
+        latest[(addr, src)] = (bytes(data), t)
+        if pt_wanted is not None and src == BUS_PT and addr not in pt_wanted:
+          continue
         if addr in THINNED and src != BUS_RADAR:
           thinned[(addr, src)] = (t, data.hex())
         else:
           kept.append([addr, src, data.hex()])
-        latest[(addr, src)] = (bytes(data), t)
     if kept:
       self.can_batches.append([round(t, 6), kept])
 

@@ -244,12 +244,20 @@ class Engine:
   def add_client(self, c: Client) -> None:
     with self.clients_lock:
       self.clients.add(c)
+    self.update_wants()
     self.last_client_t = time.monotonic()
 
   def remove_client(self, c: Client) -> None:
     with self.clients_lock:
       self.clients.discard(c)
+    self.update_wants()
     self.last_client_t = time.monotonic()
+
+  def update_wants(self) -> None:
+    """The vehicle-bus IDs any viewer wants, so the live stream skips the rest before encoding them."""
+    with self.clients_lock:
+      wants = [c.bus0 for c in self.clients]
+    self.live.pt_wanted = None if not wants or any(w is None for w in wants) else frozenset().union(*wants)
 
   # commands (from HTTP/WS threads; executed on the engine thread) ------------
   def command(self, *cmd) -> None:
@@ -697,8 +705,10 @@ def want_bus0(engine: Engine, client: Client, ids) -> None:
   it, the viewer gets a snapshot, so it has the messages it hadn't been getting at once."""
   if isinstance(ids, list):
     client.bus0 = frozenset(int(x) for x in ids[:1024] if isinstance(x, int) and not isinstance(x, bool) and 0 <= x < 0x800)
+    engine.update_wants()
   elif ids is None and client.bus0 is not None:
     client.bus0 = None
+    engine.update_wants()
     engine.command("snapshot", client)
 
 
@@ -1062,6 +1072,12 @@ def main(argv: list[str] | None = None) -> None:
   try:
     os.nice(10)  # never compete with the driving stack
   except OSError:
+    pass
+  try:
+    # and keep off its cores: card is on 6, selfdrived/controlsd/plannerd/radard on 4, the UI on 5, the models on 7
+    from openpilot.common.realtime import set_core_affinity
+    set_core_affinity([0, 1, 2, 3])
+  except Exception:
     pass
 
   params = open_params()
