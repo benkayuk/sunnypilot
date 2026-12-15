@@ -11,7 +11,8 @@ import openpilot.cereal.messaging as messaging
 
 
 def main():
-  config_realtime_process(5, Priority.CTRL_LOW)
+  # core 4 with controlsd/selfdrived (now that card has its own core), not 5 under the ~60% UI
+  config_realtime_process(4, Priority.CTRL_LOW)
 
   cloudlog.info("plannerd is waiting for CarParams")
   params = Params()

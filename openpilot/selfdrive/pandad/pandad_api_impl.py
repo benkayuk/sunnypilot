@@ -57,12 +57,13 @@ def can_list_to_can_capnp(can_msgs, msgtype='can', valid=True):
   return dat.to_bytes()
 
 
-def can_capnp_to_list(strings, msgtype='can'):
+def can_capnp_to_list(strings, msgtype='can', skip_tx_echo=False):
   """Convert Cap'n Proto serialized bytes to list of CAN messages.
 
   Args:
     strings: Tuple/list of serialized Cap'n Proto bytes
     msgtype: 'can' or 'sendcan'
+    skip_tx_echo: leave out frames panda echoes back after sending them (src >= 128)
 
   Returns:
     List of tuples [(nanos, [(address, data, src), ...]), ...]
@@ -80,7 +81,11 @@ def can_capnp_to_list(strings, msgtype='can'):
 
       if _cached_reader_fields is not None:
         addr_f, dat_f, src_f = _cached_reader_fields
-        frame_list = [(f._get_by_field(addr_f), f._get_by_field(dat_f), f._get_by_field(src_f)) for f in frames]
+        if skip_tx_echo:
+          frame_list = [(f._get_by_field(addr_f), f._get_by_field(dat_f), src) for f in frames
+                        if (src := f._get_by_field(src_f)) < 128]
+        else:
+          frame_list = [(f._get_by_field(addr_f), f._get_by_field(dat_f), f._get_by_field(src_f)) for f in frames]
       else:
         frame_list = []
 

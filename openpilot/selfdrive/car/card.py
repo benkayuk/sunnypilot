@@ -191,7 +191,8 @@ class Car:
     """carState update loop, driven by can"""
 
     can_strs = messaging.drain_sock_raw(self.can_sock, wait_for_one=True)
-    can_list = can_capnp_to_list(can_strs)
+    # without panda's TX echoes (src >= 128, about half the frames): no car or radar parser reads them
+    can_list = can_capnp_to_list(can_strs, skip_tx_echo=True)
 
     # Update carState from CAN
     CS, CS_SP = self.CI.update(can_list)
@@ -340,7 +341,10 @@ class Car:
 
 
 def main():
-  config_realtime_process(4, Priority.CTRL_HIGH)
+  # Core 6 (isolcpus, otherwise only camerad at ~7%), not 4 with selfdrived and controlsd: card's CAN
+  # parsing and SecOC candidate stamping run ~45-55%, which kept core 4 at ~97% while steering and
+  # gave "System Lagging" / locationd errors whenever anything spiked (Dec 15 engage).
+  config_realtime_process(6, Priority.CTRL_HIGH)
   car = Car()
   car.card_thread()
 
