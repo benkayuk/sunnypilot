@@ -25,7 +25,9 @@ class TestCanOverrides(OpenpilotTestCase):
     super().setUp()
     self.saved = dict(values.ICC_0x35B_OVERRIDES)
     self.saved_52a = dict(values.ICC_0x52A_OVERRIDES)
-    self.ov = CanOverrides.for_brand("fisker")
+    ov = CanOverrides.for_brand("fisker")
+    assert ov is not None
+    self.ov = ov
 
   def tearDown(self):
     values.ICC_0x35B_OVERRIDES.clear()
@@ -137,7 +139,7 @@ class TestCanOverrides(OpenpilotTestCase):
     can = fiskercan.FiskerCAN(None, CANPacker(DBC[CAR.FISKER_OCEAN][Bus.pt]))
     msg = self.ov.dbc.by_name["ICC_0x35B"]
     # one decoded ICC frame off bus 0: a live camera-view request, undocumented bits set, our two signals at other values
-    icc = dict.fromkeys(msg.signals, 0)
+    icc: dict[str, float] = dict.fromkeys(msg.signals, 0)
     icc.update({"ICC_0x35B_Undoc_Byte0": 0xA5, "ICC_ViewReq": 4, "ICC_DOW_Setting": 0, "ICC_EnbLnChgAsst": 1, "ICC_APA_Setting": 1})
     addr, data, bus = can.create_icc_0x35b(icc)
     assert addr == 0x35B and bus == values.CANBUS.cam == 2 and len(data) == 8

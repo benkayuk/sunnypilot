@@ -55,24 +55,24 @@ class TestFiskerRegion(unittest.TestCase):
     assert adas_meta(code, name) == {"FiskerSpeedLimitUnit": unit, "FiskerTrafficSide": side, "FiskerCountryCode": country}
 
   def test_auto_follows_last_fix(self):
-    p = FakeParams(LastGPSPositionLLK=fix(51.5045, -0.1265))
+    p = FakeParams(LastGPSPositionFused=fix(51.5045, -0.1265))
     assert auto_adas_meta(p) == {"FiskerSpeedLimitUnit": 1, "FiskerTrafficSide": 1, "FiskerCountryCode": 826}
     assert p.values["FiskerAdasAutoCountry"] == "United Kingdom"
-    p.values["LastGPSPositionLLK"] = fix(48.8566, 2.3522)
+    p.values["LastGPSPositionFused"] = fix(48.8566, 2.3522)
     assert auto_adas_meta(p) == {"FiskerSpeedLimitUnit": 2, "FiskerTrafficSide": 2, "FiskerCountryCode": 250}
     assert p.values["FiskerAdasAutoCountry"] == "France"
 
   @parameterized.expand([
-    {"FiskerAdasAuto": False, "LastGPSPositionLLK": fix(51.5045, -0.1265)},   # off: the manual settings
+    {"FiskerAdasAuto": False, "LastGPSPositionFused": fix(51.5045, -0.1265)},   # off: the manual settings
     {},                                                                        # no fix yet
-    {"LastGPSPositionLLK": "not json"},
-    {"LastGPSPositionLLK": json.dumps({"latitude": 0.0, "longitude": 0.0})},
-    {"LastGPSPositionLLK": fix(50.0, -20.0)},                                  # at sea
+    {"LastGPSPositionFused": "not json"},
+    {"LastGPSPositionFused": json.dumps({"latitude": 0.0, "longitude": 0.0})},
+    {"LastGPSPositionFused": fix(50.0, -20.0)},                                  # at sea
   ])
   def test_auto_falls_back(self, values):
     p = FakeParams(**values, FiskerAdasAutoCountry="United Kingdom")
     assert auto_adas_meta(p) is None
-    if values.get("FiskerAdasAuto", True) and "LastGPSPositionLLK" in values and last_fix(p):
+    if values.get("FiskerAdasAuto", True) and "LastGPSPositionFused" in values and last_fix(p):
       assert "FiskerAdasAutoCountry" not in p.values
 
   def test_auto_never_raises(self):
@@ -85,3 +85,7 @@ class TestFiskerRegion(unittest.TestCase):
     countries = load_borders()["countries"]
     assert len(countries) > 200
     assert any(code == "826" for code, *_ in countries)
+
+
+if __name__ == "__main__":
+  unittest.main()

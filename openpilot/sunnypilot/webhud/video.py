@@ -449,6 +449,7 @@ class VideoHub:
   def _step(self, wanted: set[str]) -> None:
     import openpilot.cereal.messaging as messaging
     self._subscribe(wanted)
+    assert self._poller is not None
     self._poller.poll(25)
     for cam, sock in self._socks.items():
       for msg in messaging.drain_sock(sock):

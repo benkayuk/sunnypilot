@@ -5,8 +5,8 @@ With FiskerAdasAuto on (the default) these follow the country, instead of the th
 (FiskerSpeedLimitUnit, FiskerTrafficSide, FiskerCountryCode), so a UK car's 30 mph signs stop setting ACC to 30 km/h
 without anyone setting anything, and the same car abroad gets km/h and the right side.
 
-Panda takes the values at safety init, so they're settled at car start from the fix locationd last saved
-(LastGPSPositionLLK, saved once a minute with a good fix). After crossing a border it's right from the next start.
+Panda takes the values at safety init, so they're settled at car start from the fix the GPS fuser last saved
+(LastGPSPositionFused, which the GPS fuser saves while it has a good fix). After crossing a border it's right from the next start.
 With no fix yet, or a fix at sea, the manual settings apply.
 
 The borders are Natural Earth 1:50m (a few hundred metres), the same data and tables as the OceanScape app's
@@ -89,7 +89,7 @@ def adas_meta(code: int, name: str) -> dict[str, int]:
 
 def last_fix(params) -> tuple[float, float] | None:
   try:
-    pos = json.loads(params.get("LastGPSPositionLLK") or "null")
+    pos = json.loads(params.get("LastGPSPositionFused") or "null")
     lat, lon = float(pos["latitude"]), float(pos["longitude"])
   except (TypeError, ValueError, KeyError, json.JSONDecodeError):
     return None

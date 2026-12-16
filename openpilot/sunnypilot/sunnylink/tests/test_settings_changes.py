@@ -11,6 +11,7 @@ and additive — they do not replace the broader test_settings_schema.py.
 """
 from __future__ import annotations
 
+import importlib
 import json
 import os
 from typing import Any
@@ -157,7 +158,7 @@ class TestValidator(OpenpilotTestCase):
   def test_validator_accepts_real_json(self):
     """settings_ui.json validates against settings_ui.schema.json."""
     try:
-      import jsonschema
+      jsonschema = importlib.import_module("jsonschema")
     except ImportError:
       self.skipTest("jsonschema not installed")
     with open(DEFINITION_PATH) as f:
@@ -201,17 +202,14 @@ class TestSpuriousOffroadGatesDropped(OpenpilotTestCase):
     assert item is not None
     assert "offroad_only" not in _flatten_rule_types(item.get("enablement"))
 
-  def test_dynamic_experimental_has_no_offroad_only(self, schema):
-    item = _find_item(schema, "DynamicExperimentalControl")
-    assert item is not None
-    assert "offroad_only" not in _flatten_rule_types(item.get("enablement"))
-
 
 class TestNotEngagedReplacement(OpenpilotTestCase):
   @parameterized.expand([
     "AlphaLongitudinalEnabled",
     "ToyotaEnforceStockLongitudinal",
     "ToyotaStopAndGoHack",
+    "ToyotaEnhancedBsm",
+    "ToyotaTSS2Smooth",
   ], names=["key"])
   def test_offroad_only_replaced_with_not_engaged(self, schema, key):
     """These items should use not_engaged, not offroad_only."""

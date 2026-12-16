@@ -39,16 +39,16 @@ class TestMdns(OpenpilotTestCase):
 
   def test_a_response(self):
     pkt = build_a_response("sunnypilot.local", "192.168.4.7")
-    qid, flags, qd, an, ns, ar = struct.unpack("!HHHHHH", pkt[:12])
+    qid, flags, qd, an, _ns, _ar = struct.unpack("!HHHHHH", pkt[:12])
     assert (qid, flags, qd, an) == (0, 0x8400, 0, 1)
     name, off = decode_name(pkt, 12)
-    rtype, rclass, ttl, rdlen = struct.unpack("!HHIH", pkt[off:off + 10])
+    rtype, rclass, _ttl, rdlen = struct.unpack("!HHIH", pkt[off:off + 10])
     assert name == "sunnypilot.local" and rtype == 1 and rclass == 0x8001 and rdlen == 4
     assert socket.inet_ntoa(pkt[off + 10:off + 14]) == "192.168.4.7"
 
   def test_legacy_unicast_response_echoes_question(self):
     pkt = build_a_response("sunnypilot.local", "10.1.2.3", qid=0x1234, question=True, cache_flush=False)
-    qid, flags, qd, an = struct.unpack("!HHHH", pkt[:8])
+    qid, _flags, qd, an = struct.unpack("!HHHH", pkt[:8])
     assert (qid, qd, an) == (0x1234, 1, 1)
     name, off = decode_name(pkt, 12)
     assert name == "sunnypilot.local"

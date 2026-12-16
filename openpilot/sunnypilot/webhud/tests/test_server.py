@@ -242,7 +242,7 @@ class TestServer(OpenpilotTestCase):
     def acc_frames(tick):
       return [f for _, batch in tick["can"] for f in batch if f[0] == acc.address]
     while time.monotonic() < end and not any(acc_frames(t) and t["mode"] == "replay" for t in ticks):
-      _, op, payload = read_frame(reader)
+      _, _op, payload = read_frame(reader)
       msg = json.loads(payload)
       seen[msg["type"]] = msg["data"]
       if msg["type"] == "tick":

@@ -305,6 +305,7 @@ class LiveSource:
   def tick(self) -> None:
     import openpilot.cereal.messaging as messaging
     assert self.sm is not None
+    assert self.can_sock is not None
     raw = messaging.drain_sock_raw(self.can_sock, wait_for_one=False)
     if raw:
       if self.reader is None:

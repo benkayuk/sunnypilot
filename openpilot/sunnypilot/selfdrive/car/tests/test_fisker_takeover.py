@@ -27,4 +27,8 @@ class TestFiskerTakeover(unittest.TestCase):
     ("x", DEFAULT_NM),
   ])
   def test_takeover_torque(self, value, expected):
-    assert takeover_torque(FakeParams(value)) == expected
+    self.assertEqual(takeover_torque(FakeParams(value)), expected)
+
+
+if __name__ == "__main__":
+  unittest.main()
