@@ -44,7 +44,7 @@ MAX_ANGLE_DEG = 250.0
 
 class Handler(http.server.BaseHTTPRequestHandler):
   # Populated in main() before the server starts.
-  params: Params = None  # type: ignore[assignment]
+  params: Params = None  # ty: ignore[invalid-assignment]  # set in main()
 
   # Socket timeout per request. BaseHTTPRequestHandler sets no timeout by
   # default, so when a client ungracefully disconnects (wifi drop, tab
@@ -62,7 +62,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
   # Silence the default access-log spam (BaseHTTPRequestHandler prints every
   # request to stderr by default, which fills journald during active steering).
-  def log_message(self, fmt, *args):  # noqa: A003
+  def log_message(self, format, *args):  # noqa: A002
     pass
 
   def _send(self, status: int, body: bytes | str = b"", ctype: str = "application/json") -> None:
@@ -80,10 +80,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     if body:
       self.wfile.write(body)
 
-  def do_OPTIONS(self):  # noqa: N802
+  def do_OPTIONS(self):
     self._send(204)
 
-  def do_GET(self):  # noqa: N802
+  def do_GET(self):
     if self.path in ("/", "/index.html"):
       self._serve_static("index.html", "text/html; charset=utf-8")
     elif self.path == "/style.css":
@@ -95,7 +95,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     else:
       self._send(404, json.dumps({"error": "not found"}))
 
-  def do_POST(self):  # noqa: N802
+  def do_POST(self):
     length = int(self.headers.get("Content-Length", 0))
     body = self.rfile.read(length) if length else b""
     try:

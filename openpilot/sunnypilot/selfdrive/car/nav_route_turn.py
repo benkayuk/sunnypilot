@@ -47,6 +47,8 @@ class NavAppRouteTurn:
     return self.direction != NONE and limits.end <= self.at - self.odo <= limits.start
 
   def _apply(self) -> None:
+    if self.report is None:
+      return
     turn_id, direction, distance, tolerance, observed_ns = self.report
     if turn_id == self.passed_id:
       return

@@ -257,7 +257,7 @@ class Engine:
     """The vehicle-bus IDs any viewer wants, so the live stream skips the rest before encoding them."""
     with self.clients_lock:
       wants = [c.bus0 for c in self.clients]
-    self.live.pt_wanted = None if not wants or any(w is None for w in wants) else frozenset().union(*wants)
+    self.live.pt_wanted = None if not wants or any(w is None for w in wants) else frozenset().union(*(w for w in wants if w is not None))
 
   # commands (from HTTP/WS threads; executed on the engine thread) ------------
   def command(self, *cmd) -> None:
