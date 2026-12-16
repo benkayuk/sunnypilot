@@ -318,7 +318,7 @@ class Car:
       if self.can_overrides is not None:
         self.can_overrides.poll(self.params)
       if self.CP.brand == "fisker":
-        self.CI.CS.override_torque = takeover_torque(self.params)
+        self.CI.CS.override_torque = takeover_torque(self.params)  # ty: ignore[missing-attribute]  # Fisker CarState
 
       time.sleep(0.1)
 

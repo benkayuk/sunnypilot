@@ -449,6 +449,7 @@ class VideoHub:
   def _step(self, wanted: set[str]) -> None:
     import openpilot.cereal.messaging as messaging
     self._subscribe(wanted)
+    assert self._poller is not None
     self._poller.poll(25)
     for cam, sock in self._socks.items():
       for msg in messaging.drain_sock(sock):
@@ -461,6 +462,7 @@ class VideoHub:
           v.push_frame(cam, payload, key)
 
     sm = self._sm
+    assert sm is not None
     sm.update(0)
     now = time.monotonic()
     if self._calib is None or sm.updated["extrinsicsCalibration"] or now - self._calib_t > 2.0:
@@ -479,6 +481,7 @@ class VideoHub:
 
   def _update_hud(self, now: float) -> None:
     sm = self._sm
+    assert sm is not None
     if now - self._hud_params_t > 3.0:
       self._hud_params_t = now
       for key in HUD_PARAMS:
@@ -498,6 +501,7 @@ class VideoHub:
 
   def _update_calib(self) -> None:
     sm = self._sm
+    assert sm is not None
     if not self._sizes:
       return
     calib = sm["extrinsicsCalibration"]
@@ -514,6 +518,7 @@ class VideoHub:
 
   def _update_model(self) -> None:
     sm = self._sm
+    assert sm is not None
     now = time.monotonic()
     if now - self._offset_t > 3.0:
       self._offset_t = now

@@ -40,6 +40,7 @@ from email.utils import formatdate, parsedate_to_datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
+from typing import Any
 
 from openpilot.common.swaglog import cloudlog
 from openpilot.sunnypilot.selfdrive.car.fisker_takeover import valid as takeover_torque_valid
@@ -257,7 +258,7 @@ class Engine:
     """The vehicle-bus IDs any viewer wants, so the live stream skips the rest before encoding them."""
     with self.clients_lock:
       wants = [c.bus0 for c in self.clients]
-    self.live.pt_wanted = None if not wants or any(w is None for w in wants) else frozenset().union(*wants)
+    self.live.pt_wanted = None if not wants or any(w is None for w in wants) else frozenset().union(*(w for w in wants if w is not None))
 
   # commands (from HTTP/WS threads; executed on the engine thread) ------------
   def command(self, *cmd) -> None:
@@ -409,7 +410,8 @@ class HudServer(ThreadingHTTPServer):
   daemon_threads = True
   allow_reuse_address = True
   engine: Engine
-  params: object
+  params: Any
+  all_ports: list[int]
   overrides_api: "OverridesApi"
   video: VideoHub
   hostname: str
@@ -427,7 +429,7 @@ MAP_PREFETCH = MapPrefetch(MAP_TILES, MAP_FEATURES)
 
 class HudHandler(BaseHTTPRequestHandler):
   protocol_version = "HTTP/1.1"
-  server: HudServer
+  server: HudServer  # ty: ignore[incompatible-mutable-override]
   _gzip_cache: dict[str, tuple[float, bytes, bytes]] = {}
 
   def log_message(self, format, *args):  # noqa: A002
@@ -1099,7 +1101,7 @@ def main(argv: list[str] | None = None) -> None:
   ports = [s.port for s in servers]
   for s in servers:
     s.mdns = mdns
-    s.all_ports = ports  # type: ignore[attr-defined]
+    s.all_ports = ports
     threading.Thread(target=s.serve_forever, name=f"webhud-http-{s.port}", daemon=True).start()
   cloudlog.warning(f"webhud: serving http://{args.hostname}.local:{args.port} on ports {ports}")
   print(f"webhud: http://{args.hostname}.local:{args.port} (ports {ports})", flush=True)

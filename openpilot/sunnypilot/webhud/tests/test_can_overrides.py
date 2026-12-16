@@ -25,7 +25,9 @@ class TestCanOverrides(OpenpilotTestCase):
     super().setUp()
     self.saved = dict(values.ICC_0x35B_OVERRIDES)
     self.saved_52a = dict(values.ICC_0x52A_OVERRIDES)
-    self.ov = CanOverrides.for_brand("fisker")
+    ov = CanOverrides.for_brand("fisker")
+    assert ov is not None
+    self.ov = ov
 
   def tearDown(self):
     values.ICC_0x35B_OVERRIDES.clear()
@@ -47,19 +49,20 @@ class TestCanOverrides(OpenpilotTestCase):
   def test_defaults_are_the_code_values(self):
     assert self.ov.defaults == {"ICC_0x52A": self.saved_52a, "ICC_0x35B": self.saved}
     assert self.ov.live() == {"ICC_0x52A": self.saved_52a, "ICC_0x35B": self.saved}
-    assert self.saved_52a == {"ICCACCSwt": 1, "ICCACCFuncTyp": 2, "ICCACCSpdStepSize": 1, "ICCLaneTrajectorySetting": 1}
+    assert self.saved_52a == {"ICCACCSwt": 1, "ICCACCFuncTyp": 2, "ICCACCSpdStepSize": 1, "ICCLaneTrajectorySetting": 1,
+                              "ICC_LKASetting": 1}
 
   def test_validate(self):
     clean, errors = self.ov.validate({
-      "ICC_0x35B": {"ICC_BSDSetting": 2, "ICC_APA_Setting": 99, "ICC_BSD_Sensitivity": 1.5, "ICC_ViewReq": 2,
+      "ICC_0x35B": {"ICC_DCAASetting": 1, "ICC_APA_Setting": 99, "ICC_BSD_Sensitivity": 1.5, "ICC_ViewReq": 2,
                     "ICC_DOW_Setting": True, "NotASignal": 1},
       "ICC_0x52A": {"ICCACCSpdLimOffs": 7.5, "ICCACCSpdLimOffsTyp": 2, "ICCACCSwt": 4, "ICCACCTiGapCfm": 1, "ICC_0x52AAliveCounter": 3},
       "ADAS_0x31C": {"ADAS_TiGapSet_ACC": 1},
     })
-    assert clean == {"ICC_0x35B": {"ICC_BSDSetting": 2}, "ICC_0x52A": {"ICCACCSpdLimOffs": 7.5, "ICCACCSpdLimOffsTyp": 2}}
+    assert clean == {"ICC_0x35B": {"ICC_DCAASetting": 1}, "ICC_0x52A": {"ICCACCSpdLimOffs": 7.5, "ICCACCSpdLimOffsTyp": 2}}
     text = " | ".join(errors)
     for needle in ("ICCACCSwt: 4 outside", "ICCACCTiGapCfm: always passed through", "ICC_0x52AAliveCounter: always passed through",
-                   "ICC_APA_Setting: 99 outside", "ICC_BSD_Sensitivity: 1.5 outside", "ICC_ViewReq: always passed through",
+                   "ICC_APA_Setting: 99 outside", "ICC_BSD_Sensitivity: always passed through", "ICC_ViewReq: always passed through",
                    "ICC_DOW_Setting: value must be a number", "NotASignal: unknown signal",
                    "ADAS_0x31C: not an overridable message"):
       assert needle in text, needle
@@ -70,20 +73,21 @@ class TestCanOverrides(OpenpilotTestCase):
     msg = self.ov.dbc.by_name["ICC_0x35B"]
     grafted = ("ICC_0x35B_AliveCounter", "ICC_0x35B_CheckSum")
     for name in grafted:
-      msg.signals[name] = replace(msg.signals["ICC_BSDSetting"], name=name)
+      msg.signals[name] = replace(msg.signals["ICC_DOW_Setting"], name=name)
     try:
-      clean, errors = self.ov.validate({"ICC_0x35B": {"ICC_0x35B_AliveCounter": 1, "ICC_0x35B_CheckSum": 1, "ICC_BSDSetting": 1}})
+      clean, errors = self.ov.validate({"ICC_0x35B": {"ICC_0x35B_AliveCounter": 1, "ICC_0x35B_CheckSum": 1, "ICC_DOW_Setting": 1}})
     finally:
       for name in grafted:
         msg.signals.pop(name)
-    assert clean == {"ICC_0x35B": {"ICC_BSDSetting": 1}}
+    assert clean == {"ICC_0x35B": {"ICC_DOW_Setting": 1}}
     text = " | ".join(errors)
     for name in grafted:
       assert f"{name}: always passed through" in text, name
 
   def test_resolve_replaces_per_message(self):
     acc = self.saved_52a
-    assert self.ov.resolve({"ICC_0x35B": {"ICC_BSDSetting": 3}}) == {"ICC_0x52A": acc, "ICC_0x35B": {"ICC_BSDSetting": 3}}  # stored message fully replaces defaults
+    stored = {"ICC_DOW_Setting": 2}
+    assert self.ov.resolve({"ICC_0x35B": stored}) == {"ICC_0x52A": acc, "ICC_0x35B": stored}  # stored message fully replaces defaults
     assert self.ov.resolve({"ICC_0x35B": {}}) == {"ICC_0x52A": acc, "ICC_0x35B": {}}                    # ... down to nothing: frame left alone
     assert self.ov.resolve(None) == {"ICC_0x52A": acc, "ICC_0x35B": self.saved}                         # missing message keeps code defaults
     assert self.ov.resolve({"ICC_0x52A": {"ICCACCSwt": 2}}) == {"ICC_0x52A": {"ICCACCSwt": 2}, "ICC_0x35B": self.saved}
@@ -92,9 +96,9 @@ class TestCanOverrides(OpenpilotTestCase):
   def test_apply_mutates_the_dict_carcontroller_reads(self):
     target = values.ICC_0x35B_OVERRIDES
     assert fiskercan.ICC_0x35B_OVERRIDES is target and carcontroller.ICC_0x35B_OVERRIDES is target
-    self.ov.apply({"ICC_0x35B": {"ICC_BSDSetting": 2, "ICC_DOW_Setting": 2}})
+    self.ov.apply({"ICC_0x35B": {"ICC_DCAASetting": 1, "ICC_DOW_Setting": 2}})
     assert fiskercan.ICC_0x35B_OVERRIDES is target
-    assert target == {"ICC_BSDSetting": 2, "ICC_DOW_Setting": 2}
+    assert target == {"ICC_DCAASetting": 1, "ICC_DOW_Setting": 2}
     self.ov.apply({"ICC_0x35B": {}})
     assert target == {} and not carcontroller.ICC_0x35B_OVERRIDES   # empty: carcontroller stops relaying 0x35B
     acc = values.ICC_0x52A_OVERRIDES
@@ -106,9 +110,9 @@ class TestCanOverrides(OpenpilotTestCase):
     params = FakeParams()
     assert self.ov.poll(params)              # first poll applies defaults
     assert not self.ov.poll(params)
-    params.store[PARAM] = {"ICC_0x35B": {"ICC_BSDSetting": 3}}
+    params.store[PARAM] = {"ICC_0x35B": {"ICC_DOW_Setting": 2}}
     assert self.ov.poll(params)
-    assert values.ICC_0x35B_OVERRIDES == {"ICC_BSDSetting": 3}
+    assert values.ICC_0x35B_OVERRIDES == {"ICC_DOW_Setting": 2}
     assert not self.ov.poll(params)
     del params.store[PARAM]
     assert self.ov.poll(params)
@@ -116,12 +120,12 @@ class TestCanOverrides(OpenpilotTestCase):
 
   def test_bad_param_falls_back_to_defaults(self):
     params = FakeParams()
-    params.store[PARAM] = {"ICC_0x35B": {"ICC_BSDSetting": 3}}
+    params.store[PARAM] = {"ICC_0x35B": {"ICC_DOW_Setting": 2}}
     self.ov.poll(params)
     params.store[PARAM] = {"ICC_0x35B": "garbage"}   # malformed entry is dropped -> code defaults
     self.ov.poll(params)
     assert values.ICC_0x35B_OVERRIDES == self.saved
-    params.store[PARAM] = {"ICC_0x35B": {"ICC_BSDSetting": 3}}
+    params.store[PARAM] = {"ICC_0x35B": {"ICC_DOW_Setting": 2}}
     self.ov.poll(params)
     params.store[PARAM] = ["not", "a", "dict"]
     self.ov.poll(params)
@@ -131,16 +135,16 @@ class TestCanOverrides(OpenpilotTestCase):
     from opendbc.can import CANPacker
     from opendbc.car import Bus
     from opendbc.car.fisker.values import CAR, DBC
-    self.ov.apply(self.ov.resolve({"ICC_0x35B": {"ICC_BSDSetting": 3, "ICC_EnbLnChgAsst": 0}}))
+    self.ov.apply(self.ov.resolve({"ICC_0x35B": {"ICC_DOW_Setting": 2, "ICC_EnbLnChgAsst": 0}}))
     can = fiskercan.FiskerCAN(None, CANPacker(DBC[CAR.FISKER_OCEAN][Bus.pt]))
     msg = self.ov.dbc.by_name["ICC_0x35B"]
     # one decoded ICC frame off bus 0: a live camera-view request, undocumented bits set, our two signals at other values
-    icc = dict.fromkeys(msg.signals, 0)
-    icc.update({"ICC_0x35B_Undoc_Byte0": 0xA5, "ICC_ViewReq": 4, "ICC_BSDSetting": 0, "ICC_EnbLnChgAsst": 1, "ICC_APA_Setting": 1})
+    icc: dict[str, float] = dict.fromkeys(msg.signals, 0)
+    icc.update({"ICC_0x35B_Undoc_Byte0": 0xA5, "ICC_ViewReq": 4, "ICC_DOW_Setting": 0, "ICC_EnbLnChgAsst": 1, "ICC_APA_Setting": 1})
     addr, data, bus = can.create_icc_0x35b(icc)
     assert addr == 0x35B and bus == values.CANBUS.cam == 2 and len(data) == 8
     out = msg.decode(data)
-    assert out["ICC_BSDSetting"] == 3 and out["ICC_EnbLnChgAsst"] == 0                                   # overrides win
+    assert out["ICC_DOW_Setting"] == 2 and out["ICC_EnbLnChgAsst"] == 0                                   # overrides win
     assert out["ICC_ViewReq"] == 4 and out["ICC_0x35B_Undoc_Byte0"] == 0xA5 and out["ICC_APA_Setting"] == 1   # the rest is the ICC's
 
   def test_acc_spoof_packs_overrides(self):
@@ -149,7 +153,7 @@ class TestCanOverrides(OpenpilotTestCase):
     from opendbc.car.fisker.values import CAR, DBC
     can = fiskercan.FiskerCAN(None, CANPacker(DBC[CAR.FISKER_OCEAN][Bus.pt]))
     msg = self.ov.dbc.by_name["ICC_0x52A"]
-    icc = dict.fromkeys(msg.signals, 0)
+    icc: dict[str, float] = dict.fromkeys(msg.signals, 0)
     icc.update({"ICC_0x52AAliveCounter": 9, "ICCACCSpdLimOffs": 2.5, "ICCACCSpdLimOffsTyp": 1, "ICCACCTiGapCfm": 1, "ICC_LKASetting": 2})
 
     out = msg.decode(can.create_icc_spoof_0x52a(icc)[1])     # code defaults: ACC on, the ICC's offset
@@ -162,4 +166,5 @@ class TestCanOverrides(OpenpilotTestCase):
     out = msg.decode(can.create_icc_spoof_0x52a(icc, acc_auto_speed=True, terrain_setting=False)[1])
     assert (out["ICCACCSwt"], out["ICCACCAutoSpdSts"], out["ICCACCTerrainSetting"]) == (2, 0, 1)
     assert (out["ICCACCSpdLimOffs"], out["ICCACCSpdLimOffsTyp"]) == (7.5, 2)
-    assert (out["ICC_0x52AAliveCounter"], out["ICCACCTiGapCfm"], out["ICC_LKASetting"]) == (9, 1, 2)   # the rest is the ICC's
+    assert (out["ICC_0x52AAliveCounter"], out["ICCACCTiGapCfm"]) == (9, 1)   # the rest is the ICC's
+    assert out["ICC_LKASetting"] == 1                                         # LKA stays warning-only

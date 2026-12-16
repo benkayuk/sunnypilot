@@ -39,7 +39,7 @@ class TestIORegressions(unittest.TestCase):
   def test_negative_http_length_rejected_before_read(self):
     handler = SimpleNamespace(headers={"Content-Length": "-1"}, rfile=Mock())
     with self.assertRaises(ValueError):
-      server.HudHandler._body(handler)
+      server.HudHandler._body(handler)  # ty: ignore[invalid-argument-type]
     handler.rfile.read.assert_not_called()
 
   def test_upload_collision_and_truncation(self):
@@ -47,7 +47,7 @@ class TestIORegressions(unittest.TestCase):
       def upload(data, length):
         handler = SimpleNamespace(headers={"Content-Length": str(length)}, rfile=io.BytesIO(data),
                                   server=SimpleNamespace(engine=Mock()), _json=Mock())
-        server.api_upload(handler, {})
+        server.api_upload(handler, {})  # ty: ignore[invalid-argument-type]
         return handler
       with patch.object(server.time, "strftime", return_value="fixed-second"):
         first, second = upload(b"first", 5), upload(b"second", 6)

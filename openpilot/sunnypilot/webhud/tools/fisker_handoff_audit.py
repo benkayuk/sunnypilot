@@ -131,7 +131,7 @@ def audit(path: str, verbose: bool) -> bool:
     if not n_ours:
       print(f"  0x{addr:03x} {name}: openpilot never replaced it ({len(frames)} stock frames)")
       continue
-    ours_last = max(ours_last or 0.0, max(f.t for f in frames if f.source == OURS))
+    ours_last = max(ours_last or 0.0, *(f.t for f in frames if f.source == OURS))
     res = audit_stream(frames)
     ok &= res.ok
     verdict = "OK" if res.ok else "VIOLATIONS"

@@ -68,7 +68,7 @@ class TestOverlay(OpenpilotTestCase):
   def test_frame_message(self):
     idx = NS(flags=V4L2_BUF_FLAG_KEYFRAME, frameId=7, timestampEof=123456789)
     payload, key = frame_message("wide", NS(idx=idx, header=b"\x00\x00\x00\x01\x67", data=b"\x00\x00\x00\x01\x65"))
-    kind, flags, cam, frame_id, ts = FRAME_HEADER.unpack_from(payload)
+    _kind, flags, cam, frame_id, ts = FRAME_HEADER.unpack_from(payload)
     assert key and flags == FLAG_KEY and cam == 1 and frame_id == 7 and ts == 123456789
     assert payload[FRAME_HEADER.size:] == b"\x00\x00\x00\x01\x67\x00\x00\x00\x01\x65"
 
@@ -79,6 +79,8 @@ class _Which(NS):
 
 
 class _Enum(str):
+  n: int = 0
+
   @property
   def raw(self):
     return self.n

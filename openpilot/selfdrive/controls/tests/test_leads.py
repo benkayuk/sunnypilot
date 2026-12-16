@@ -57,7 +57,8 @@ class TestLeads(OpenpilotTestCase):
       sm["modelV2"] = model.as_reader()
       pt = structs.RadarData.RadarPoint()
       pt.trackId, pt.dRel, pt.yRel, pt.vRel = 1, 20.0, 0.0, -3.0
-      rd.update(sm, structs.RadarData(points=[pt]))
+      rd.update(sm, structs.RadarData(points=[pt]))  # ty: ignore[invalid-argument-type]  # dict stand-in for SubMaster
+      assert rd.radar_state is not None
       return rd.radar_state.leadOne
 
     assert lead_one("toyota").present      # openpilot's usual radar low speed lead
