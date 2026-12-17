@@ -151,7 +151,9 @@ def model_overlay(model, radar, selfdrive, plan, long_control: bool, path_z: flo
     "leads": leads,
     "pathZ": round(path_z, 3),
     "engaged": bool(selfdrive.enabled) if selfdrive is not None else False,
-    "experimental": bool(selfdrive.experimentalMode) if selfdrive is not None else False,
+    # openpilot 1.0 has no experimental mode (selfdriveState.experimentalMode is deprecated, and reading it raises):
+    # the screen colours the path by the plan and goes wide at low speed whenever openpilot drives the speed
+    "experimental": long_control,
     "allowThrottle": bool(plan.allowThrottle) if plan is not None else True,
     "longControl": long_control,
     "shouldStop": bool(plan.shouldStop) if plan is not None else False,
@@ -203,7 +205,7 @@ def torque_target(cs, car_state, vp, car_control, car_output, max_lat_accel: flo
 HUD_EVENTS = ("preLaneChangeLeft", "preLaneChangeRight", "laneChange")
 
 
-def hud_state(sm, started: bool, status: str, params: dict, max_lat_accel: float) -> dict:
+def hud_state(sm, started: bool, status: str, params: dict, max_lat_accel: float, long_control: bool = False) -> dict:
   """What the comma 4's onroad screen draws besides the model (selfdrive/ui/mici/onroad): raw values, the
   page filters and lays them out the way the screen does."""
   cs, car_state, ss = sm["controlsState"], sm["carState"], sm["selfdriveState"]
@@ -221,7 +223,7 @@ def hud_state(sm, started: bool, status: str, params: dict, max_lat_accel: float
     "type": "hud",
     "started": started,
     "status": status,
-    "experimental": bool(ss.experimentalMode),
+    "experimental": long_control,   # as model_overlay: openpilot 1.0's screen treats openpilot long as experimental
     "enabled": bool(ss.enabled),
     "vEgo": round(car_state.vEgo, 2),
     "vEgoCluster": round(car_state.vEgoCluster, 2),
@@ -520,7 +522,7 @@ class VideoHub:
       self._status = ui_status(sm["selfdriveState"], sm["selfdriveStateSP"], sm["onroadEvents"])
     if sm.updated["carParams"]:
       self._max_lat_accel = float(sm["carParams"].maxLateralAccel) or DEFAULT_MAX_LAT_ACCEL
-    msg = hud_state(sm, started, self._status, self._hud_params, self._max_lat_accel)
+    msg = hud_state(sm, started, self._status, self._hud_params, self._max_lat_accel, bool(self._long_control))
     self._broadcast(json.dumps(msg, separators=(",", ":")))
 
   def _update_calib(self) -> None:
