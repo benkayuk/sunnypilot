@@ -470,6 +470,7 @@ struct CarStateSP @0xb86e6369214c01c8 {
   steeringYielded @2 :Bool;  # lateral engaged, but the car port has stopped steering and left the wheel to the driver
   autospeed @3 :AutospeedState;
   takeoverHeld @4 :Bool;  # card still keeps the panda in pass-through (the car as stock) until the car port is ready
+  autospeedEnabled @5 :Bool;  # Fisker: Autospeed switched on (FiskerAutospeed, live); off, the car's own ACC drives
 
   # Fisker Autospeed: openpilot's longitudinal plan swapped into the car's own ACC request
   enum AutospeedState {

@@ -88,7 +88,7 @@ PARAM_ALLOWLIST: dict[str, tuple[type, Callable[[int], bool] | None]] = {
   # FiskerAdasAuto on, the country of the last GPS fix decides, and FiskerAdasAutoCountry (read-only) says which
   "FiskerAdasAuto": (bool, None),
   "FiskerAdasAutoCountry": (str, lambda v: False),
-  "FiskerAutospeed": (bool, None),  # applies at the next car start
+  "FiskerAutospeed": (bool, None),  # live, even while driving
   "FiskerSpeedLimitUnit": (int, lambda v: v in (0, 1, 2, 3)),
   "FiskerTrafficSide": (int, lambda v: v in (0, 1, 2)),
   "FiskerCountryCode": (int, lambda v: 0 <= v <= 999),

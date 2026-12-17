@@ -29,9 +29,8 @@ class DrivingLayoutMici(NavScroller):
     self._autospeed_toggle = BigParamControl("autospeed (experimental)", "FiskerAutospeed",
                                              description="With the car's ACC engaged, sunnypilot controls the speed: " +
                                                          "following, curves, red lights, stop and go.\n" +
-                                                         "Off: the car's own ACC. Takes effect at the next car start.")
+                                                         "Off: the car's own ACC. Switches at once, even while driving.")
     self._autospeed_toggle.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "fisker")
-    self._autospeed_toggle.set_enabled(lambda: not ui_state.started)
     enable_openpilot = BigParamControl("enable sunnypilot", "OpenpilotEnabledToggle", toggle_callback=restart_needed_callback,
                                        description="Enable to use sunnypilot driver assistance.\n" +
                                                    "Disable to use your car's stock driver assistance.")
@@ -81,7 +80,8 @@ class DrivingLayoutMici(NavScroller):
     self._initial_cruise_speed.refresh()
 
     if ui_state.CP is not None:
-      self._personality_toggle.set_visible(ui_state.has_longitudinal_control)
+      # the Fisker switches Autospeed live, so its personality is always there to set
+      self._personality_toggle.set_visible(ui_state.has_longitudinal_control or ui_state.CP.brand == "fisker")
 
     # Refresh toggles from params to mirror external changes
     for key, item in self._refresh_toggles:

@@ -255,7 +255,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"FiskerMadsArmed", {CLEAR_ON_MANAGER_START, BOOL, "0"}},
     {"FiskerOverrideTorque", {PERSISTENT | BACKUP, FLOAT, "2.0"}},  // driver-takeover torque (Nm), live; 6.5 = the EPS's own
     {"FiskerSpeedLimitUnit", {PERSISTENT | BACKUP, INT, "0"}},  // sign unit to the ADAS: 0 dash, 1 mph, 2 km/h, 3 the ICC's
-    {"FiskerAutospeed", {PERSISTENT | BACKUP, BOOL, "0"}},  // openpilot's longitudinal plan drives through the car's ACC; off = car's ACC
+    {"FiskerAutospeed", {PERSISTENT | BACKUP, BOOL, "0"}},  // openpilot's longitudinal plan drives through the car's ACC; off = car's ACC. Live
     {"FiskerTrafficSide", {PERSISTENT | BACKUP, INT, "0"}},  // traffic side to the ADAS: 0 the ICC's, 1 left, 2 right
     // Fisker remote-control (phone-over-wifi) params. All CLEAR_ON_MANAGER_START
     // so a fresh boot always comes up with the app disabled and no stale angle.

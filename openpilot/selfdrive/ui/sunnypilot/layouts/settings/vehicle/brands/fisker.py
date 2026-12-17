@@ -65,7 +65,7 @@ class FiskerSettings(BrandSettings):
       tr("With the car's ACC engaged, sunnypilot controls speed: following, curves, red lights and stop signs, " +
          "from +1.0 to -3.5 m/s². It stops and holds the car, and moves off again in traffic. The car's ACC " +
          "still runs underneath and takes back over for its emergency braking. Turn off to go back to the car's " +
-         "own ACC. Takes effect next drive."),
+         "own ACC. Switches at once, even while driving."),
       param="FiskerAutospeed",
     )
 

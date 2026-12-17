@@ -265,6 +265,8 @@ class UIState(UIStateSP):
         self.has_longitudinal_control = self.params.get_bool("AlphaLongitudinalEnabled")
       else:
         self.has_longitudinal_control = self.CP.openpilotLongitudinalControl
+      if self.CP.brand == "fisker":   # always set up for Autospeed; it drives only while switched on (live)
+        self.has_longitudinal_control = self.has_longitudinal_control and self.params.get_bool("FiskerAutospeed")
 
     self.recording_audio = self.params.get_bool("RecordAudio") and self.started
     self.is_metric = self.params.get_bool("IsMetric")
