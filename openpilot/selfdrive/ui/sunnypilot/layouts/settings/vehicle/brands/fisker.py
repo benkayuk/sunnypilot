@@ -13,7 +13,7 @@ class FiskerSettings(BrandSettings):
   def __init__(self):
     super().__init__()
 
-    # All four toggles plumb through to CP_SP flags via opendbc's _initialize_fisker;
+    # All toggles plumb through to CP_SP flags via opendbc's _initialize_fisker;
     # the fisker carcontroller then feeds the current flag state into the ICC_0x52A
     # spoof packer / lateral-control builder every tick. Takes effect at start-of-drive
     # (CP_SP is built once per boot — flip toggles while offroad).
@@ -59,25 +59,18 @@ class FiskerSettings(BrandSettings):
       param="FiskerBasicCruise",
     )
 
-    # The car's ACC keeps driving; sunnypilot only lowers its request for a stop its driving model predicts.
-    self.stop_assist_toggle = toggle_item_sp(
-      tr("Stop Assist (experimental)"),
-      tr("With the car's ACC engaged, slow down for red lights and stop signs that sunnypilot sees, braking up to " +
-         "1.5 m/s². Below 12 km/h it asks you to brake to finish the stop, and keeps slowing until you do. " +
+    # openpilot's longitudinal plan (Autospeed) drives through the car's ACC; off = the car's own ACC drives
+    self.autospeed_toggle = toggle_item_sp(
+      tr("Autospeed (experimental)"),
+      tr("With the car's ACC engaged, sunnypilot controls speed: following, curves, red lights and stop signs, " +
+         "from +1.0 to -3.5 m/s². The car's ACC still runs underneath and takes back over for its emergency " +
+         "braking. Below 12 km/h it asks you to brake to finish a stop. Turn off to go back to the car's own ACC. " +
          "Takes effect next drive."),
-      param="FiskerStopAssist",
-    )
-
-    # A fixed slow-down to check how the car takes stop assist, in an empty lot. Off again at every start.
-    self.stop_assist_test_toggle = toggle_item_sp(
-      tr("Stop Assist Test Pulse (empty lot only)"),
-      tr("Needs Stop Assist. Each time you engage ACC between 20 and 40 km/h, slows at 1 m/s² for 3 s starting 2 s " +
-         "later, whatever is ahead. Turns itself off when the device restarts."),
-      param="FiskerStopAssistTest",
+      param="FiskerAutospeed",
     )
 
     self.items = [self.acc_auto_speed_toggle, self.acc_terrain_toggle, self.lateral_type_toggle, self.basic_cruise_toggle,
-                  self.stop_assist_toggle, self.stop_assist_test_toggle]
+                  self.autospeed_toggle]
 
   def update_settings(self):
     pass
