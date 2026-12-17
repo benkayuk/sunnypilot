@@ -58,12 +58,12 @@ class TestOverlay(OpenpilotTestCase):
                acceleration=NS(x=[0.5, 0.25]), velocity=NS(x=[20.0, 19.5]))
     lead = NS(present=True, dRel=30.0, yRel=1.0, vRel=-2.0)
     radar = NS(leadOne=lead, leadTwo=NS(present=False))
-    out = model_overlay(model, radar, NS(enabled=True, experimentalMode=False, personality="standard"),
+    out = model_overlay(model, radar, NS(enabled=True, personality="standard"),
                         NS(allowThrottle=True, shouldStop=True), True, 1.3, 0.04, 20.0)
     assert out["frameId"] == 42 and out["frameIdExtra"] == 43
     assert out["path"] == [[0, 0.14, 0], [10, 0.24, 0.1]]       # camera offset added, as the UI does
     assert out["leads"] == [{"d": 30.0, "y": -0.96, "v": -2.0, "i": 0}]  # radar's y is left
-    assert out["engaged"] and out["longControl"] and out["pathZ"] == 1.3
+    assert out["engaged"] and out["longControl"] and out["experimental"] and out["pathZ"] == 1.3
     assert out["speeds"] == [20.0, 19.5] and out["shouldStop"]
     # 20 m/s behind a lead at 18: 80 + 29 + 6 - 64.8
     assert out["gap"] == 50.2
@@ -97,7 +97,7 @@ def _enum(name, n=0):
 
 
 def _ss(state="enabled", enabled=True, **kw):
-  fields = {"experimentalMode": False, "alertSize": _enum("none", 0), "alertStatus": _enum("normal", 0),
+  fields = {"alertSize": _enum("none", 0), "alertStatus": _enum("normal", 0),
             "alertText1": "", "alertText2": "", "alertHudVisual": "none", "alertType": ""}
   return NS(state=state, enabled=enabled, **{**fields, **kw})
 
