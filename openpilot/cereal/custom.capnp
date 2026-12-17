@@ -364,7 +364,7 @@ struct OnroadEventSP @0xda96579883444c35 {
     routeTurnRightAhead @27;
     steeringYielded @28;
     stopAssistSlowingDEPRECATED @29;
-    autospeedBrakeToStop @30;  # Fisker Autospeed: below 12 km/h the driver finishes the stop
+    autospeedBrakeToStopDEPRECATED @30;
     takeoverHeld @31;
     takeoverHeldPress @32;  # the driver pressed a button to engage during takeoverHeld
   }
@@ -475,7 +475,7 @@ struct CarStateSP @0xb86e6369214c01c8 {
   enum AutospeedState {
     off @0;          # the car's own ACC drives
     active @1;       # openpilot's plan drives
-    brakeToStop @2;  # below 12 km/h, the driver should brake to finish the stop
+    brakeToStop @2;  # unused since Autospeed stops and holds the car itself
   }
 
   # the next turn on the car's own navigation route, for cars that report one (Fisker: its head unit's ADASIS horizon)

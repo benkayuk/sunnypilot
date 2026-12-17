@@ -294,14 +294,6 @@ EVENTS_SP: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.MID, VisualAlert.none, AudibleAlert.none, .5),
   },
 
-  EventNameSP.autospeedBrakeToStop: {
-    ET.WARNING: Alert(
-      "Brake to Stop",
-      "Autospeed won't hold the car",
-      AlertStatus.userPrompt, AlertSize.mid,
-      Priority.MID, VisualAlert.none, AudibleAlert.prompt, .2),
-  },
-
   EventNameSP.takeoverHeld: {
     ET.NO_ENTRY: takeover_held_alert,
   },
