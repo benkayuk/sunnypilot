@@ -20,8 +20,10 @@ Server -> page:
   text    {type: hello, cameras: [...]}
           {type: calib, calibrated, cameras: {road|wide: {width, height, K, M}}}    M = K . view_from_calib:
                                          car frame (x forward, y right, z down) to stream pixels
-          {type: model, frameId, frameIdExtra, path, lanes, laneProbs, edges, edgeStds, accel, leads,
-           pathZ, engaged, experimental, allowThrottle, longControl}               points are [x, y, z]
+          {type: model, frameId, frameIdExtra, path, lanes, laneProbs, edges, edgeStds, accel, speeds, leads,
+           pathZ, engaged, experimental, allowThrottle, longControl, shouldStop, gap}  points are [x, y, z];
+                                         speeds: the model's planned speed at each path point (m/s); gap: the
+                                         following distance openpilot's planner wants behind the lead (m), or null
           {type: hud, ...}  what the comma 4's onroad screen shows besides the model (hud_state): the status that
                                          colours it, set speed, steering wheel, torque bar, alert, driver
                                          monitoring, blind spots and the confidence ball, about 20 times a second
@@ -109,13 +111,32 @@ def _xyz(line, y_offset: float = 0.0) -> list[list[float]]:
   return [[round(xs[i], 2), round(ys[i] + y_offset, 3), round(zs[i], 3)] for i in range(min(len(xs), len(ys), len(zs)))]
 
 
-def model_overlay(model, radar, selfdrive, plan, long_control: bool, path_z: float, camera_offset: float) -> dict:
+# openpilot's following time by driving personality (selfdrive/controls/lib/longitudinal_mpc_lib/long_mpc.py
+# get_T_FOLLOW; not imported, that module loads the acados solver)
+T_FOLLOW = {"relaxed": 1.45, "standard": 1.45, "aggressive": 1.25}
+COMFORT_BRAKE = 2.5     # m/s^2, long_mpc.py
+STOP_DISTANCE = 6.0     # m, long_mpc.py
+
+
+def following_gap(personality, v_ego: float, v_lead: float) -> float:
+  """The distance the longitudinal planner settles behind a lead at these speeds (long_mpc.py
+  desired_follow_distance: the safe obstacle distance less the lead's stopped equivalence)."""
+  t_follow = T_FOLLOW.get(str(personality), 1.45)
+  v_ego, v_lead = max(0.0, v_ego), max(0.0, v_lead)
+  return (v_ego ** 2) / (2 * COMFORT_BRAKE) + t_follow * v_ego + STOP_DISTANCE - (v_lead ** 2) / (2 * COMFORT_BRAKE)
+
+
+def model_overlay(model, radar, selfdrive, plan, long_control: bool, path_z: float, camera_offset: float,
+                  v_ego: float = 0.0) -> dict:
   """What the model renderer draws, in the car frame (x forward, y right, z down)."""
   leads = []
   if radar is not None:
     for i, lead in enumerate((radar.leadOne, radar.leadTwo)):
       if lead.present:
         leads.append({"d": round(lead.dRel, 2), "y": round(-lead.yRel + camera_offset, 2), "v": round(lead.vRel, 2), "i": i})
+  gap = None
+  if radar is not None and radar.leadOne.present and selfdrive is not None:
+    gap = round(following_gap(selfdrive.personality, v_ego, v_ego + radar.leadOne.vRel), 1)
   return {
     "type": "model",
     "frameId": model.frameId,
@@ -126,12 +147,15 @@ def model_overlay(model, radar, selfdrive, plan, long_control: bool, path_z: flo
     "edges": [_xyz(e, camera_offset) for e in model.roadEdges],
     "edgeStds": [round(s, 3) for s in model.roadEdgeStds],
     "accel": [round(a, 2) for a in model.acceleration.x],
+    "speeds": [round(v, 2) for v in model.velocity.x],
     "leads": leads,
     "pathZ": round(path_z, 3),
     "engaged": bool(selfdrive.enabled) if selfdrive is not None else False,
     "experimental": bool(selfdrive.experimentalMode) if selfdrive is not None else False,
     "allowThrottle": bool(plan.allowThrottle) if plan is not None else True,
     "longControl": long_control,
+    "shouldStop": bool(plan.shouldStop) if plan is not None else False,
+    "gap": gap,
   }
 
 
@@ -532,7 +556,9 @@ class VideoHub:
     if sm.updated["carParams"]:
       self._long_control = bool(sm["carParams"].openpilotLongitudinalControl)
     long_control = bool(self._long_control)
-    msg = model_overlay(sm["modelV2"], radar, sm["selfdriveState"], sm["longitudinalPlan"], long_control, path_z, self._camera_offset)
+    v_ego = float(sm["carState"].vEgo) if sm.recv_frame["carState"] > 0 else 0.0
+    msg = model_overlay(sm["modelV2"], radar, sm["selfdriveState"], sm["longitudinalPlan"], long_control, path_z, self._camera_offset,
+                        v_ego)
     self._model = json.dumps(msg, separators=(",", ":"))
     self._broadcast(self._model)
 
