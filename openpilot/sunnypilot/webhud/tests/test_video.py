@@ -55,14 +55,18 @@ class TestOverlay(OpenpilotTestCase):
     model = NS(frameId=42, frameIdExtra=43, position=_line([0, 10], [0.1, 0.2], [0, 0.1]),
                laneLines=[_line([0, 10], [-1.8, -1.8], [0, 0])] * 4, laneLineProbs=[0.9, 0.8, 0.7, 0.1],
                roadEdges=[_line([0, 10], [-5, -5], [0, 0])] * 2, roadEdgeStds=[0.2, 0.3],
-               acceleration=NS(x=[0.5, 0.25]))
+               acceleration=NS(x=[0.5, 0.25]), velocity=NS(x=[20.0, 19.5]))
     lead = NS(present=True, dRel=30.0, yRel=1.0, vRel=-2.0)
     radar = NS(leadOne=lead, leadTwo=NS(present=False))
-    out = model_overlay(model, radar, NS(enabled=True, experimentalMode=False), NS(allowThrottle=True), True, 1.3, 0.04)
+    out = model_overlay(model, radar, NS(enabled=True, experimentalMode=False, personality="standard"),
+                        NS(allowThrottle=True, shouldStop=True), True, 1.3, 0.04, 20.0)
     assert out["frameId"] == 42 and out["frameIdExtra"] == 43
     assert out["path"] == [[0, 0.14, 0], [10, 0.24, 0.1]]       # camera offset added, as the UI does
     assert out["leads"] == [{"d": 30.0, "y": -0.96, "v": -2.0, "i": 0}]  # radar's y is left
     assert out["engaged"] and out["longControl"] and out["pathZ"] == 1.3
+    assert out["speeds"] == [20.0, 19.5] and out["shouldStop"]
+    # 20 m/s behind a lead at 18: 80 + 29 + 6 - 64.8
+    assert out["gap"] == 50.2
     json.dumps(out)
 
   def test_frame_message(self):
