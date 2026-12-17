@@ -25,6 +25,13 @@ class DrivingLayoutMici(NavScroller):
                                  description="Warn when you drift across a detected lane line.\n" +
                                              "Only above 31 mph (50 km/h), with no turn signal.")
     always_on_dm_toggle = BigParamControl("always-on driver monitor", "AlwaysOnDM", description="Monitor the driver even when sunnypilot is not engaged.")
+    # Fisker: sunnypilot's speed control (Autospeed) through the car's ACC; off = the car's own ACC
+    self._autospeed_toggle = BigParamControl("autospeed (experimental)", "FiskerAutospeed",
+                                             description="With the car's ACC engaged, sunnypilot controls the speed: " +
+                                                         "following, curves, red lights, stop and go.\n" +
+                                                         "Off: the car's own ACC. Takes effect at the next car start.")
+    self._autospeed_toggle.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "fisker")
+    self._autospeed_toggle.set_enabled(lambda: not ui_state.started)
     enable_openpilot = BigParamControl("enable sunnypilot", "OpenpilotEnabledToggle", toggle_callback=restart_needed_callback,
                                        description="Enable to use sunnypilot driver assistance.\n" +
                                                    "Disable to use your car's stock driver assistance.")
@@ -32,6 +39,7 @@ class DrivingLayoutMici(NavScroller):
 
     self._scroller.add_widgets([
       self._personality_toggle,
+      self._autospeed_toggle,
       self._initial_cruise_speed,
       always_on_dm_toggle,
       ldw_toggle,
@@ -40,6 +48,7 @@ class DrivingLayoutMici(NavScroller):
 
     # Toggle lists
     self._refresh_toggles = (
+      ("FiskerAutospeed", self._autospeed_toggle),
       ("IsLdwEnabled", ldw_toggle),
       ("AlwaysOnDM", always_on_dm_toggle),
       ("OpenpilotEnabledToggle", enable_openpilot),
