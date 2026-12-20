@@ -1,7 +1,7 @@
 {
-  "_comment": "Where commas on this fork send fault reports (relay/worker.js). key is only a filter against casual traffic, not a secret. url is empty until the Worker is deployed.",
+  "_comment": "Where commas on this fork send fault reports (relay/worker.js). key is only a filter against casual traffic, not a secret.",
   "owner": "benkayuk",
   "maintainer": "Ben",
-  "url": "",
+  "url": "https://fisker-report-relay.rushtons-cloudflare.workers.dev",
   "key": "kaueOoKeLHykMQzCFOdpIYKeoJbo9OAx"
 }
