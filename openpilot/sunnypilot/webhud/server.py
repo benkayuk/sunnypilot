@@ -856,8 +856,9 @@ def bookmarks() -> Bookmarks:
 def api_bookmarks_get(h: HudHandler, q) -> None:
   b = bookmarks()
   remote = h.server.engine.monitor._remote()
-  h._json({"bookmarks": b.listing(), "github": b.config_public(), "recording": b.recording_segment() is not None,
-           "faultsOn": b.fork_matches(remote), "remote": remote})
+  seg = b.recording_segment()
+  h._json({"bookmarks": b.listing(), "github": b.config_public(), "recording": seg is not None,
+           "recordingRoute": seg.rpartition("--")[0] if seg else None, "faultsOn": b.fork_matches(remote), "remote": remote})
 
 
 def api_bookmarks_add(h: HudHandler, q) -> None:
