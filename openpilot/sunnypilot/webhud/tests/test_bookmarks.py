@@ -2,11 +2,12 @@ import io
 import json
 import os
 import tempfile
+import time
 import unittest
 import urllib.error
 
 from openpilot.sunnypilot.webhud import bookmarks as bm
-from openpilot.sunnypilot.webhud.bookmarks import Bookmarks, GitHub, context_from_services, issue_body, issue_title
+from openpilot.sunnypilot.webhud.bookmarks import Bookmarks, FaultWatcher, GitHub, context_from_services, issue_body, issue_title
 
 ROUTE = "0000002a--07c7b455da"
 
@@ -95,7 +96,7 @@ class TestBookmarks(unittest.TestCase):
     b = s.add("notch at 12", "20 Dec 22:50", {"speed": "10"})
     assert b["route"] == ROUTE and b["segment"] == 4 and b["note"] == "notch at 12"
     assert self.preserved == [f"{ROUTE}--4"]
-    listed = s.list()
+    listed = s.listing()
     assert listed[0]["id"] == b["id"] and listed[0]["recording"]
 
   def test_submit_needs_config(self):
@@ -126,7 +127,7 @@ class TestBookmarks(unittest.TestCase):
     b = s._update(b["id"], offset=5.0)   # early in segment 5: segment 4 goes too
     os.remove(os.path.join(self.root, f"{ROUTE}--5", "rlog.lock"))
     s.submit(b["id"], wait=True)
-    done = s.list()[0]
+    done = s.listing()[0]
     assert done["status"] == "Submitted", done["status"]
     assert done["issue"]["url"] == "https://github.com/o/r/issues/3"
     names = [a["name"] for a in server.assets]
@@ -146,7 +147,7 @@ class TestBookmarks(unittest.TestCase):
       s._save([{"id": "a1", "time": 0, "localTime": "", "bootNanos": 1, "route": ROUTE, "segment": 2, "offset": 30,
                 "note": "", "context": {}, "status": None, "issue": None}])
     s.submit("a1", wait=True)
-    assert s.list()[0]["status"] == "Submitted"
+    assert s.listing()[0]["status"] == "Submitted"
     posted = [c[1] for c in server.calls if c[0] == "POST"]
     assert not any(u.endswith("/releases") for u in posted)
     assert sum("rlog.zst" in u for u in posted) == 0   # already there
@@ -162,9 +163,84 @@ class TestBookmarks(unittest.TestCase):
       s._save([{"id": "a1", "time": 0, "localTime": "", "bootNanos": 1, "route": ROUTE, "segment": 2, "offset": 30,
                 "note": "", "context": {}, "status": None, "issue": None}])
     s.submit("a1", wait=True)
-    status = s.list()[0]["status"]
+    status = s.listing()[0]["status"]
     assert status.startswith("Failed:") and "Bad credentials" in status, status
     assert s.submitting is None
+
+  def test_fork_matches(self):
+    s = self.store()
+    assert not s.fork_matches("https://github.com/benkayuk/sunnypilot.git")   # nothing set up
+    s.set_config(repo="benkayuk/fisker-logs", token="tok")
+    assert s.fork_matches("https://github.com/benkayuk/sunnypilot.git")
+    assert s.fork_matches("git@github.com:BenKayUK/sunnypilot.git")
+    assert not s.fork_matches("https://github.com/moistpope/sunnypilot.git")
+    assert not s.fork_matches("")
+
+  def test_fault_watcher(self):
+    self.segment(7, recording=True)
+    s = self.store()
+    s.set_config(repo="benkayuk/fisker-logs", token="tok")
+    remote = ["https://github.com/benkayuk/sunnypilot.git"]
+    w = FaultWatcher(s, lambda: remote[0], lambda: {"speed": "x"})
+    assert w.update("", "", "", now=0) is None
+    m = w.update("controlsMismatch/immediateDisable", "TAKE CONTROL IMMEDIATELY", "Controls Mismatch", now=1)
+    assert m and m["auto"] and m["fault"] == "TAKE CONTROL IMMEDIATELY / Controls Mismatch"
+    assert m["context"]["event"] == "controlsMismatch/immediateDisable" and m["context"]["speed"] == "x"
+    assert w.update("controlsMismatch/immediateDisable", "a", "b", now=2) is None   # the same alert running on
+    assert w.update("steerTempUnavailable/softDisable", "a", "b", now=5) is None    # within the gap
+    assert w.update("", "", "", now=40) is None
+    assert w.update("steerTempUnavailable/softDisable", "TAKE CONTROL", "Steering", now=41)
+    assert w.update("", "", "", now=80) is None
+    assert w.update("fcw/permanent", "BRAKE!", "", now=81)
+    assert w.update("", "", "", now=120) is None
+    assert w.update("steerSaturated/warning", "Take Control", "Turn Exceeds Steering Limit", now=121) is None   # not a fault
+    remote[0] = "https://github.com/moistpope/sunnypilot.git"
+    assert w.update("controlsMismatch/immediateDisable", "a", "b", now=300) is None   # not Ben's fork
+    assert sum(bool(b.get("auto")) for b in s.listing()) == 3
+
+  def test_grouped_submit_and_dismiss(self):
+    self.segment(2)
+    self.segment(6)
+    server = FakeGitHubServer()
+    s = self.store(server)
+    s.set_config(repo="o/r", token="tok")
+    with s.lock:
+      s._save([{"id": i, "time": 0, "localTime": "20 Dec 18:0" + i[-1], "bootNanos": 1, "route": ROUTE, "segment": seg, "offset": 30,
+                "note": "Fault: " + f, "context": {"alert": f}, "status": None, "issue": None, "auto": True, "fault": f,
+                "dismissed": False, "queued": None} for i, seg, f in (("a1", 2, "Controls Mismatch"), ("a2", 6, "System Lagging"))])
+    assert s.dismiss(["a2"]) == 1 and [b["dismissed"] for b in s.listing()] == [True, False]
+    s.submit(["a1", "a2"], wait=True)
+    marks = s.listing()
+    assert all(b["status"] == "Submitted" and b["issue"]["number"] == 3 for b in marks)
+    issue = json.loads(server.calls[-1][2])
+    assert issue["title"] == "20 Dec 18:01: Controls Mismatch (+1 more)"
+    assert "### 2. System Lagging" in issue["body"]
+    assert sum(c[0] == "POST" and "/issues" in c[1] for c in server.calls) == 1
+    assert [a["name"].split("--")[2] for a in server.assets if a["name"].endswith("rlog.zst")] == ["2", "6"]
+
+  def test_no_internet_queues_then_retries(self):
+    self.segment(2)
+    up = [False]
+    server = FakeGitHubServer()
+    def net(req, timeout=None):
+      if not up[0]:
+        raise urllib.error.URLError("Temporary failure in name resolution")
+      return server(req, timeout)
+    s = self.store(net)
+    s.set_config(repo="o/r", token="tok")
+    with s.lock:
+      s._save([{"id": "a1", "time": 0, "localTime": "", "bootNanos": 1, "route": ROUTE, "segment": 2, "offset": 30,
+                "note": "", "context": {}, "status": None, "issue": None}])
+    s.submit("a1", wait=True)
+    b = s.listing()[0]
+    assert b["queued"] == "a1" and b["status"].startswith("Waiting for internet")
+    up[0] = True
+    assert s.retry_queued()
+    for _ in range(100):
+      if s.submitting is None and s.listing()[0]["status"] == "Submitted":
+        break
+      time.sleep(0.02)
+    assert s.listing()[0]["status"] == "Submitted" and not s.listing()[0]["queued"]
 
   def test_title_and_context(self):
     b = {"time": 0, "note": "", "localTime": "", "route": ROUTE, "segment": 1, "offset": 3, "bootNanos": 5, "context": {}}
