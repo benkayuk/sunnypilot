@@ -14,7 +14,8 @@ class StateMachine:
     self.state = State.disabled
     self.soft_disable_timer = 0
 
-  def update(self, events: Events):
+  def update(self, events: Events, block_entry: bool = False):
+    # block_entry: an engagement the car port can't take yet (sunnypilot: Fisker takeover hold), shown as NO_ENTRY
     # decrement the soft disable timer at every step, as it's reset on
     # entrance in SOFT_DISABLING state
     self.soft_disable_timer = max(0, self.soft_disable_timer - 1)
@@ -77,7 +78,7 @@ class StateMachine:
     # DISABLED
     elif self.state == State.disabled:
       if events.contains(ET.ENABLE):
-        if events.contains(ET.NO_ENTRY):
+        if events.contains(ET.NO_ENTRY) or block_entry:
           self.current_alert_types.append(ET.NO_ENTRY)
 
         else:

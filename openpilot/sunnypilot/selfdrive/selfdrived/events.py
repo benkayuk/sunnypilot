@@ -314,7 +314,7 @@ EVENTS_SP: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.NO_ENTRY: takeover_held_alert,
   },
 
-  # sunnypilot doesn't see an attempt to engage while the car is as stock, so NO_ENTRY alone never shows
+  # NO_ENTRY covers the car's ACC engaging (pcmEnable); a button press without one still needs saying
   EventNameSP.takeoverHeldPress: {
     ET.PERMANENT: takeover_held_alert,
   },

@@ -75,6 +75,15 @@ class TestStateMachine(OpenpilotTestCase):
       assert self.state_machine.state == State.disabled
       self.events.clear()
 
+  def test_block_entry(self):
+    # block_entry (Fisker takeover hold) keeps us disabled like noEntry, and asks for the noEntry alert
+    for et in ENABLE_EVENT_TYPES:
+      self.events.add(make_event([ET.ENABLE, et]))
+      self.state_machine.update(self.events, block_entry=True)
+      assert self.state_machine.state == State.disabled
+      assert ET.NO_ENTRY in self.state_machine.current_alert_types
+      self.events.clear()
+
   def test_no_entry_pre_enable(self):
     # preEnabled with noEntry event
     self.state_machine.state = State.preEnabled

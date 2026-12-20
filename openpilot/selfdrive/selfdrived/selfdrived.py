@@ -691,7 +691,9 @@ class SelfdriveD:
     CS = self.data_sample()
     self.update_events(CS)
     if not self.CP.passive and self.initialized:
-      self.enabled, self.active = self.state_machine.update(self.events)
+      # sunnypilot: while the takeover is held the panda is still in pass-through, so an engagement (e.g. the car's own
+      # ACC turning on, pcmEnable) would only end in controlsMismatch 2 s later. Show the takeoverHeld NO_ENTRY instead.
+      self.enabled, self.active = self.state_machine.update(self.events, block_entry=self.sm['carStateSP'].takeoverHeld)
     if not self.CP.notCar:
       self.mads.update(CS)
     self.update_alerts(CS)
