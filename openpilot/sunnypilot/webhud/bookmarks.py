@@ -173,13 +173,68 @@ class _CountingReader:
     return b
 
 
+RELAY_CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "relay", "relay.json")
+
+
+def load_relay(path: str = RELAY_CONFIG) -> dict:
+  """This fork's report relay (relay/relay.json): {owner, maintainer, url, key}; url empty until it's deployed."""
+  r = _read_json(path, {})
+  return r if isinstance(r, dict) else {}
+
+
+class Relay:
+  """Reports through the fork owner's relay (relay/worker.js), which holds the repo's token: for any driver on the
+  fork, with no GitHub account. Same calls as GitHub."""
+
+  def __init__(self, url: str, key: str, dongle: str, opener=None):
+    self.url = url.rstrip("/")
+    self.key = key
+    self.dongle = dongle
+    self.open = opener or urllib.request.urlopen
+
+  def _post(self, path: str, data, headers: dict, length: int | None = None):
+    h = {"X-Report-Key": self.key, "User-Agent": "sunnypilot-webhud", **headers}
+    if length is not None:
+      h["Content-Length"] = str(length)
+    req = urllib.request.Request(self.url + path, data=data, headers=h, method="POST")
+    try:
+      with self.open(req, timeout=TIMEOUT_S if length is None else max(TIMEOUT_S, length / 50_000)) as r:
+        return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+      try:
+        msg = json.loads(e.read() or b"{}").get("error")
+      except ValueError:
+        msg = None
+      raise GitHubError(f"report relay: HTTP {e.code} {msg or ''}".strip()) from None
+
+  def release(self) -> dict:
+    return {"id": None, "assets": []}
+
+  def upload(self, release: dict, path: str, name: str, progress=None) -> str:
+    size = os.path.getsize(path)
+    with open(path, "rb") as f:
+      out = self._post(f"/v1/file?name={name}&dongle={self.dongle}", _CountingReader(f, progress),
+                       {"Content-Type": "application/octet-stream"}, length=size)
+    return out["url"]
+
+  def issue(self, title: str, body: str) -> dict:
+    out = self._post("/v1/issue", json.dumps({"title": title, "body": body, "dongle": self.dongle}).encode(),
+                     {"Content-Type": "application/json"})
+    return {"number": out.get("number"), "html_url": None}
+
+
 class Bookmarks:
-  def __init__(self, log_root: str, store_dir: str | None = None, github_factory=GitHub):
+  def __init__(self, log_root: str, store_dir: str | None = None, github_factory=GitHub, relay_factory=Relay,
+               relay: dict | None = None, remote_fn=None, dongle_fn=None):
     self.log_root = log_root.rstrip("/")
     store_dir = store_dir or os.path.dirname(self.log_root)
     self.path = os.path.join(store_dir, "webhud_bookmarks.json")
     self.config_path = os.path.join(store_dir, "webhud_github.json")
     self.github_factory = github_factory
+    self.relay_factory = relay_factory
+    self.relay = load_relay() if relay is None else relay
+    self.remote_fn = remote_fn or str
+    self.dongle_fn = dongle_fn or str
     self.lock = threading.Lock()
     self.submitting: str | None = None
 
@@ -207,7 +262,9 @@ class Bookmarks:
 
   def config_public(self) -> dict:
     c = self.config()
-    return {"repo": c.get("repo") or "", "token": bool(c.get("token"))}
+    via = self._via()
+    return {"repo": c.get("repo") or "", "token": bool(c.get("token")), "via": via,
+            "maintainer": (self.relay.get("maintainer") or self.relay.get("owner")) if via == "relay" else None}
 
   def set_config(self, repo: str | None = None, token: str | None = None) -> dict:
     c = self.config()
@@ -262,12 +319,40 @@ class Bookmarks:
     return os.path.exists(os.path.join(self.log_root, segment, LOCK_NAME))
 
   # ---- whose drives get fault bookmarks -------------------------------------------------------------------------
-  def fork_matches(self, remote: str | None) -> bool:
-    """Faults are only marked and offered for submitting when the comma runs a fork of the repo owner's: its git
-    remote's owner is the owner of the issues repo (benkayuk/sunnypilot -> benkayuk/fisker-logs)."""
-    repo = self.config().get("repo") or ""
+  @staticmethod
+  def _owner(remote: str | None) -> str:
     m = re.search(r"github\.com[:/]+([^/]+)/", remote or "")
-    return bool(repo and self.config().get("token") and m and m.group(1).lower() == repo.split("/")[0].lower())
+    return m.group(1).lower() if m else ""
+
+  def _via(self, remote: str | None = None) -> str | None:
+    """How a report goes: "github" with a repo and token set here, else "relay" when the comma runs a fork of the
+    relay's owner (relay/relay.json) and the relay is deployed, else nowhere."""
+    c = self.config()
+    if c.get("repo") and c.get("token"):
+      return "github"
+    owner = (self.relay.get("owner") or "").lower()
+    if self.relay.get("url") and self.relay.get("key") and owner and self._owner(self.remote_fn() if remote is None else remote) == owner:
+      return "relay"
+    return None
+
+  def fork_matches(self, remote: str | None = None) -> bool:
+    """Faults are only marked and offered for submitting on the reports' owner's own fork: the comma's git remote's
+    owner is the owner of the issues repo set here (benkayuk/sunnypilot -> benkayuk/fisker-logs), or, with none set,
+    of this fork's relay."""
+    remote = self.remote_fn() if remote is None else remote
+    via = self._via(remote)
+    if via == "github":
+      return bool(self._owner(remote)) and self._owner(remote) == self.config()["repo"].split("/")[0].lower()
+    return via == "relay"
+
+  def _transport(self):
+    via = self._via()
+    if via == "github":
+      c = self.config()
+      return self.github_factory(c["repo"], c["token"])
+    if via == "relay":
+      return self.relay_factory(self.relay["url"], self.relay["key"], (self.dongle_fn() or "0" * 16)[:16])
+    raise PermissionError("set the GitHub repo and token first")
 
   # ---- API ------------------------------------------------------------------------------------------------------
   def add(self, note: str = "", local_time: str = "", context: dict | None = None, auto: bool = False, fault: str = "") -> dict:
@@ -330,9 +415,7 @@ class Bookmarks:
   def submit(self, ids, note: str | None = None, wait: bool = False) -> list[dict]:
     """One issue for the given bookmarks (one, or a drive's faults), with every segment they need."""
     ids = [ids] if isinstance(ids, str) else [str(i) for i in ids]
-    c = self.config()
-    if not c.get("repo") or not c.get("token"):
-      raise PermissionError("set the GitHub repo and token first")
+    transport = self._transport()
     with self.lock:
       if self.submitting is not None:
         raise RuntimeError("another bookmark is being submitted")
@@ -345,7 +428,7 @@ class Bookmarks:
     marks = []
     for b in found:
       marks.append(self._update(b["id"], status="Waiting to start", dismissed=True, queued=None) or b)
-    t = threading.Thread(target=self._submit, args=(marks, c), name="webhud-bookmark-submit", daemon=True)
+    t = threading.Thread(target=self._submit, args=(marks, transport), name="webhud-bookmark-submit", daemon=True)
     t.start()
     if wait:
       t.join()
@@ -370,7 +453,7 @@ class Bookmarks:
     for bid in ids:
       self._update(bid, **fields)
 
-  def _submit(self, marks: list[dict], c: dict) -> None:
+  def _submit(self, marks: list[dict], gh) -> None:
     ids = [b["id"] for b in marks]
     try:
       segs = sorted({s for b in marks for s in self._segments_for(b)}, key=_segment_key)
@@ -381,7 +464,6 @@ class Bookmarks:
       files = [(s, p) for s in segs for p in self._segment_files(s)]
       if not files:
         raise GitHubError("the segments' files are gone")
-      gh = self.github_factory(c["repo"], c["token"])
       self._update_all(ids, status="Preparing")
       release = gh.release()
       total = sum(os.path.getsize(p) for _, p in files)

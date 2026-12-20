@@ -236,6 +236,7 @@ class Engine:
     self.commands: queue.SimpleQueue = queue.SimpleQueue()
     self.last_client_t = 0.0
     self.monitor = _VehicleMonitor(params)
+    bookmarks(params)   # the store learns the git remote and dongle id from these params
     self.stop_event = threading.Event()
     if replay_path:
       self.commands.put(("load_path", replay_path))
@@ -416,7 +417,7 @@ class _VehicleMonitor:
         import openpilot.cereal.messaging as messaging
         self.sm = messaging.SubMaster(["carState", "deviceState", "selfdriveState"])   # conflated: the latest; alerts last seconds
         if self.params is not None:
-          self.faults = FaultWatcher(bookmarks(), self._remote, self._context)
+          self.faults = FaultWatcher(bookmarks(self.params), self._remote, self._context)
       except Exception:
         return
     self.sm.update(0)
@@ -843,13 +844,25 @@ def api_upload(h: HudHandler, q) -> None:
 # Marking works while driving (that's when it's used); like every write, local network only.
 
 _BOOKMARKS: Bookmarks | None = None
+_BOOKMARK_PARAMS = None
 
 
-def bookmarks() -> Bookmarks:
-  global _BOOKMARKS
+def _param_str(key: str) -> str:
+  try:
+    v = _BOOKMARK_PARAMS.get(key) if _BOOKMARK_PARAMS is not None else None
+  except Exception:
+    return ""
+  return v.decode() if isinstance(v, bytes) else (v or "")
+
+
+def bookmarks(params=None) -> Bookmarks:
+  """The bookmark store; the first caller with params (the Engine) gives it the comma's git remote and dongle id."""
+  global _BOOKMARKS, _BOOKMARK_PARAMS
+  if params is not None and _BOOKMARK_PARAMS is None:
+    _BOOKMARK_PARAMS = params
   if _BOOKMARKS is None:
     roots, _ = data_roots()
-    _BOOKMARKS = Bookmarks(roots[0])
+    _BOOKMARKS = Bookmarks(roots[0], remote_fn=lambda: _param_str("GitRemote"), dongle_fn=lambda: _param_str("DongleId"))
   return _BOOKMARKS
 
 
