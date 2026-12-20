@@ -13,6 +13,12 @@ snapshots what the HUD showed (speed, engagement, the alert). The list is a JSON
 Submitting uploads the bookmarked segment's rlog and qcamera (and the segment before it, when the mark came
 in its first 20 s, since a mark usually comes after the thing it marks) as files on one "logs" release of
 the repo set in OceanScape, then opens an issue there linking them: the issues API takes no attachments.
+Submitting several (a drive's faults) makes one issue. With no internet a submit waits and goes again every
+few minutes (the hotspot drops with the car; the comma's home Wi-Fi comes later).
+
+FaultWatcher marks fault disengagements and collision warnings by itself, only while the comma runs a fork of
+the issues repo's owner, and OceanScape offers to submit them once the car is parked.
+
 The repo should be private: an rlog holds the drive's GPS track. The token (a fine-grained one, Contents and
 Issues write on that repo only) is kept in a file readable by the comma's user only and is never sent back.
 """
@@ -255,8 +261,16 @@ class Bookmarks:
   def _recording(self, segment: str) -> bool:
     return os.path.exists(os.path.join(self.log_root, segment, LOCK_NAME))
 
+  # ---- whose drives get fault bookmarks -------------------------------------------------------------------------
+  def fork_matches(self, remote: str | None) -> bool:
+    """Faults are only marked and offered for submitting when the comma runs a fork of the repo owner's: its git
+    remote's owner is the owner of the issues repo (benkayuk/sunnypilot -> benkayuk/fisker-logs)."""
+    repo = self.config().get("repo") or ""
+    m = re.search(r"github\.com[:/]+([^/]+)/", remote or "")
+    return bool(repo and self.config().get("token") and m and m.group(1).lower() == repo.split("/")[0].lower())
+
   # ---- API ------------------------------------------------------------------------------------------------------
-  def add(self, note: str = "", local_time: str = "", context: dict | None = None) -> dict:
+  def add(self, note: str = "", local_time: str = "", context: dict | None = None, auto: bool = False, fault: str = "") -> dict:
     segment = self.recording_segment()
     if segment is None:
       raise LookupError("the comma isn't recording a drive")
@@ -275,22 +289,23 @@ class Bookmarks:
       "id": uuid.uuid4().hex[:12], "time": now, "localTime": str(local_time)[:64], "bootNanos": boot_nanos(),
       "route": m.group("route"), "segment": int(m.group("seg")), "offset": round(max(0.0, now - started), 1),
       "note": str(note)[:2000], "context": context or {}, "status": None, "issue": None,
+      "auto": bool(auto), "fault": str(fault)[:200], "dismissed": False, "queued": None,
     }
     with self.lock:
       items = self._load()
       items.append(b)
       self._save(items)
-    cloudlog.warning(f"webhud: bookmark {b['id']} at {segment} +{b['offset']} s")
+    cloudlog.warning(f"webhud: bookmark {b['id']} at {segment} +{b['offset']} s{' fault ' + fault if auto else ''}")
     return b
 
-  def list(self) -> list[dict]:
+  def listing(self) -> list[dict]:
     items = self._load()
     for b in items:
       segs = self._segments_for(b)
       b["files"] = [os.path.basename(p) for s in segs for p in self._segment_files(s)]
       b["size"] = sum(os.path.getsize(p) for s in segs for p in self._segment_files(s))
       b["recording"] = any(self._recording(s) for s in segs)
-      b["submitting"] = b["id"] == self.submitting
+      b["submitting"] = self.submitting is not None and b["id"] in self.submitting
     return list(reversed(items))
 
   def delete(self, bid: str) -> bool:
@@ -300,39 +315,74 @@ class Bookmarks:
       self._save(kept)
     return len(kept) != len(items)
 
-  def submit(self, bid: str, note: str | None = None, wait: bool = False) -> dict:
+  def dismiss(self, ids: list[str]) -> int:
+    """Not now: the drive-end prompt doesn't offer these again (they stay listed)."""
+    n = 0
+    with self.lock:
+      items = self._load()
+      for b in items:
+        if b["id"] in ids:
+          b["dismissed"] = True
+          n += 1
+      self._save(items)
+    return n
+
+  def submit(self, ids, note: str | None = None, wait: bool = False) -> list[dict]:
+    """One issue for the given bookmarks (one, or a drive's faults), with every segment they need."""
+    ids = [ids] if isinstance(ids, str) else [str(i) for i in ids]
     c = self.config()
     if not c.get("repo") or not c.get("token"):
       raise PermissionError("set the GitHub repo and token first")
     with self.lock:
       if self.submitting is not None:
         raise RuntimeError("another bookmark is being submitted")
-      b = next((x for x in self._load() if x["id"] == bid), None)
-      if b is None:
-        raise KeyError(bid)
-      self.submitting = bid
+      found = [b for b in self._load() if b["id"] in ids]
+      if not found:
+        raise KeyError(ids[0] if ids else "")
+      self.submitting = {b["id"] for b in found}
     if note is not None:
-      b = self._update(bid, note=str(note)[:2000]) or b
-    b = self._update(bid, status="Waiting to start") or b
-    t = threading.Thread(target=self._submit, args=(b, c), name="webhud-bookmark-submit", daemon=True)
+      self._update(found[0]["id"], note=str(note)[:2000])
+    marks = []
+    for b in found:
+      marks.append(self._update(b["id"], status="Waiting to start", dismissed=True, queued=None) or b)
+    t = threading.Thread(target=self._submit, args=(marks, c), name="webhud-bookmark-submit", daemon=True)
     t.start()
     if wait:
       t.join()
-    return b
+    return marks
 
-  def _submit(self, b: dict, c: dict) -> None:
-    bid = b["id"]
+  def retry_queued(self) -> bool:
+    """Submissions that found no internet go again (from the monitor, every RETRY_S): the hotspot drops with the
+    car, the comma's home Wi-Fi comes later."""
+    groups: dict[str, list[str]] = {}
+    for b in self._load():
+      if b.get("queued"):
+        groups.setdefault(b["queued"], []).append(b["id"])
+    for ids in groups.values():
+      try:
+        self.submit(ids)
+        return True
+      except (RuntimeError, PermissionError, KeyError):
+        return False
+    return False
+
+  def _update_all(self, ids, **fields) -> None:
+    for bid in ids:
+      self._update(bid, **fields)
+
+  def _submit(self, marks: list[dict], c: dict) -> None:
+    ids = [b["id"] for b in marks]
     try:
-      segs = self._segments_for(b)
+      segs = sorted({s for b in marks for s in self._segments_for(b)}, key=_segment_key)
       deadline = time.monotonic() + SEGMENT_WAIT_S
       while any(self._recording(s) for s in segs) and time.monotonic() < deadline:
-        self._update(bid, status="Waiting for the segment to finish recording")
+        self._update_all(ids, status="Waiting for the segment to finish recording")
         time.sleep(2)
       files = [(s, p) for s in segs for p in self._segment_files(s)]
       if not files:
-        raise GitHubError("the segment's files are gone")
+        raise GitHubError("the segments' files are gone")
       gh = self.github_factory(c["repo"], c["token"])
-      self._update(bid, status="Preparing")
+      self._update_all(ids, status="Preparing")
       release = gh.release()
       total = sum(os.path.getsize(p) for _, p in files)
       sent = [0]
@@ -342,27 +392,98 @@ class Bookmarks:
         sent[0] += n
         if time.monotonic() - last[0] > 1:
           last[0] = time.monotonic()
-          self._update(bid, status=f"Uploading {sent[0] * 100 // max(1, total)}%")
+          self._update_all(ids, status=f"Uploading {sent[0] * 100 // max(1, total)}%")
 
       links = []
       for seg, p in files:
         name = f"{seg}--{os.path.basename(p)}"
         url = gh.upload(release, p, name, progress)
         links.append((name, os.path.getsize(p), url))
-      self._update(bid, status="Opening the issue")
-      issue = gh.issue(issue_title(b), issue_body(b, links))
-      self._update(bid, status="Submitted", issue={"number": issue.get("number"), "url": issue.get("html_url")})
-      cloudlog.warning(f"webhud: bookmark {bid} submitted as {issue.get('html_url')}")
+      self._update_all(ids, status="Opening the issue")
+      issue = gh.issue(issue_title(marks), issue_body(marks, links))
+      self._update_all(ids, status="Submitted", issue={"number": issue.get("number"), "url": issue.get("html_url")})
+      cloudlog.warning(f"webhud: bookmarks {ids} submitted as {issue.get('html_url')}")
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+      if isinstance(e, urllib.error.HTTPError):
+        cloudlog.exception(f"webhud: bookmarks {ids} submit failed")
+        self._update_all(ids, status=f"Failed: {e}")
+      else:   # no internet: try again later, as one issue still
+        self._update_all(ids, status="Waiting for internet (tries again every few minutes)", queued=ids[0])
     except Exception as e:
-      cloudlog.exception(f"webhud: bookmark {bid} submit failed")
-      self._update(bid, status=f"Failed: {e}")
+      cloudlog.exception(f"webhud: bookmarks {ids} submit failed")
+      self._update_all(ids, status=f"Failed: {e}")
     finally:
       self.submitting = None
 
 
-def issue_title(b: dict) -> str:
-  note = " ".join((b.get("note") or "").split())
+class FaultWatcher:
+  """Marks the moments sunnypilot disengaged for a fault or warned of a collision, from selfdriveState: an alert of
+  type softDisable or immediateDisable (Controls Mismatch, Steering Temporarily Unavailable, System Lagging, ...) or a
+  collision warning. One mark per FAULT_GAP_S (a fault's alerts run on), at most MAX_AUTO_PER_DRIVE a drive. Only
+  on the owner's own fork (Bookmarks.fork_matches), checked on each new fault."""
+
+  def __init__(self, store: Bookmarks, remote_fn, context_fn=None):
+    self.store = store
+    self.remote_fn = remote_fn
+    self.context_fn = context_fn or dict
+    self.last_type = ""
+    self.last_mark = -1e9
+    self.route = None
+    self.count = 0
+
+  @staticmethod
+  def is_fault(alert_type: str) -> bool:
+    name, _, et = (alert_type or "").partition("/")
+    return et in ("softDisable", "immediateDisable") or name in COLLISION_EVENTS
+
+  def update(self, alert_type: str, text1: str, text2: str, now: float | None = None) -> dict | None:
+    now = time.monotonic() if now is None else now
+    new = alert_type != self.last_type
+    self.last_type = alert_type
+    if not (new and self.is_fault(alert_type)) or now - self.last_mark < FAULT_GAP_S:
+      return None
+    try:
+      if not self.store.fork_matches(self.remote_fn()):
+        return None
+      seg = self.store.recording_segment()
+      route = seg.rpartition("--")[0] if seg else None
+      if route != self.route:
+        self.route, self.count = route, 0
+      if seg is None or self.count >= MAX_AUTO_PER_DRIVE:
+        return None
+      fault = " / ".join(t for t in (text1, text2) if t) or alert_type
+      ctx = dict(self.context_fn() or {})
+      ctx["alert"] = fault
+      ctx["event"] = alert_type
+      mark = self.store.add(f"Fault: {fault}", "", ctx, auto=True, fault=fault)
+      self.last_mark = now
+      self.count += 1
+      return mark
+    except Exception:
+      cloudlog.exception("webhud: fault bookmark failed")
+      return None
+
+
+COLLISION_EVENTS = ("fcw", "stockFcw", "stockAeb")
+FAULT_GAP_S = 30.0
+MAX_AUTO_PER_DRIVE = 10
+RETRY_S = 180.0
+
+
+def _segment_key(seg: str):
+  route, _, n = seg.rpartition("--")
+  return route, int(n) if n.isdigit() else 0
+
+
+def issue_title(marks) -> str:
+  marks = [marks] if isinstance(marks, dict) else marks
+  b = marks[0]
   when = b.get("localTime") or time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(b["time"]))
+  faults = [m["fault"] for m in marks if m.get("auto") and m.get("fault")]
+  note = " ".join((b.get("note") or "").split())
+  if b.get("auto") and faults:
+    more = f" (+{len(faults) - 1} more)" if len(faults) > 1 else ""
+    return f"{when}: {faults[0][:70]}{more}"
   return f"{when}: {note[:80]}" if note else f"Bookmark {when}"
 
 
@@ -370,10 +491,9 @@ def _mb(n: int) -> str:
   return f"{n / 1e6:.1f} MB"
 
 
-def issue_body(b: dict, links: list[tuple[str, int, str]]) -> str:
+def _moment_rows(b: dict) -> list[str]:
   utc = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(b["time"]))
-  lines = [
-    (b.get("note") or "_No note._").strip(), "",
+  rows = [
     "| | |", "|---|---|",
     f"| When | {b.get('localTime') or ''} ({utc}) |",
     f"| Route | `{b['route']}` |",
@@ -382,9 +502,20 @@ def issue_body(b: dict, links: list[tuple[str, int, str]]) -> str:
   ]
   ctx = b.get("context") or {}
   for key, label in (("speed", "Speed"), ("engaged", "Engaged"), ("lateral", "Steering"), ("autospeed", "Autospeed"),
-                     ("takeoverHeld", "Takeover held"), ("alert", "Alert")):
+                     ("takeoverHeld", "Takeover held"), ("alert", "Alert"), ("event", "Event")):
     if ctx.get(key) not in (None, ""):
-      lines.append(f"| {label} | {ctx[key]} |")
+      rows.append(f"| {label} | {ctx[key]} |")
+  return rows
+
+
+def issue_body(marks, links: list[tuple[str, int, str]]) -> str:
+  marks = [marks] if isinstance(marks, dict) else marks
+  lines = [(marks[0].get("note") or "_No note._").strip(), ""]
+  if len(marks) == 1:
+    lines += _moment_rows(marks[0])
+  else:
+    for i, b in enumerate(marks, 1):
+      lines += [f"### {i}. {b.get('fault') or b.get('note') or 'Bookmark'}", ""] + _moment_rows(b) + [""]
   lines += ["", "**Files** (download needs access to this repo):", ""]
   lines += [f"- [{name}]({url}) ({_mb(size)})" for name, size, url in links]
   return "\n".join(lines) + "\n"

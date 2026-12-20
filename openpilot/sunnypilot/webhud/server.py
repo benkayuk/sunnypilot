@@ -44,7 +44,7 @@ from typing import Any
 
 from openpilot.common.swaglog import cloudlog
 from openpilot.sunnypilot.selfdrive.car.fisker_takeover import valid as takeover_torque_valid
-from openpilot.sunnypilot.webhud.bookmarks import Bookmarks, context_from_services
+from openpilot.sunnypilot.webhud.bookmarks import RETRY_S, Bookmarks, FaultWatcher, context_from_services
 from openpilot.sunnypilot.webhud.demo import DemoSource
 from openpilot.sunnypilot.webhud.mdns import MdnsPublisher, ipv4_interfaces
 from openpilot.sunnypilot.webhud.navturn import NavTurnPublisher
@@ -235,7 +235,7 @@ class Engine:
     self.clients_lock = threading.Lock()
     self.commands: queue.SimpleQueue = queue.SimpleQueue()
     self.last_client_t = 0.0
-    self.monitor = _VehicleMonitor()
+    self.monitor = _VehicleMonitor(params)
     self.stop_event = threading.Event()
     if replay_path:
       self.commands.put(("load_path", replay_path))
@@ -382,13 +382,30 @@ class Engine:
 
 
 class _VehicleMonitor:
-  """Watches the real car even while replaying, to gate replay and settings writes."""
+  """Watches the real car even while replaying, to gate replay and settings writes, and to bookmark faults
+  (bookmarks.py FaultWatcher) whether or not OceanScape is watching."""
 
-  def __init__(self):
+  def __init__(self, params=None):
     self.sm = None
     self.moving = False
     self.onroad = False
     self._next_try = 0.0
+    self.params = params
+    self.faults: FaultWatcher | None = None
+    self._next_retry = time.monotonic() + RETRY_S
+
+  def _remote(self) -> str:
+    try:
+      r = self.params.get("GitRemote") if self.params is not None else None
+    except Exception:
+      return ""
+    return r.decode() if isinstance(r, bytes) else (r or "")
+
+  def _context(self) -> dict:
+    services = {}
+    if self.sm is not None and self.sm.alive["carState"]:
+      services["carState"] = {"vEgo": self.sm["carState"].vEgo}
+    return context_from_services(services)
 
   def tick(self) -> None:
     if self.sm is None:
@@ -397,12 +414,23 @@ class _VehicleMonitor:
       self._next_try = time.monotonic() + 30.0
       try:
         import openpilot.cereal.messaging as messaging
-        self.sm = messaging.SubMaster(["carState", "deviceState"])
+        self.sm = messaging.SubMaster(["carState", "deviceState", "selfdriveState"])   # conflated: the latest; alerts last seconds
+        if self.params is not None:
+          self.faults = FaultWatcher(bookmarks(), self._remote, self._context)
       except Exception:
         return
     self.sm.update(0)
     self.onroad = bool(self.sm.alive["deviceState"] and self.sm["deviceState"].started)
     self.moving = bool(self.sm.alive["carState"] and self.sm["carState"].vEgo > MOVING_SPEED)
+    if self.faults is not None and self.sm.updated["selfdriveState"]:
+      ss = self.sm["selfdriveState"]
+      self.faults.update(ss.alertType, ss.alertText1, ss.alertText2)
+    if self.faults is not None and time.monotonic() > self._next_retry:
+      self._next_retry = time.monotonic() + RETRY_S
+      try:
+        bookmarks().retry_queued()
+      except Exception:
+        cloudlog.exception("webhud: bookmark retry failed")
 
 
 # ---- HTTP -------------------------------------------------------------------------------------------
@@ -827,7 +855,9 @@ def bookmarks() -> Bookmarks:
 
 def api_bookmarks_get(h: HudHandler, q) -> None:
   b = bookmarks()
-  h._json({"bookmarks": b.list(), "github": b.config_public(), "recording": b.recording_segment() is not None})
+  remote = h.server.engine.monitor._remote()
+  h._json({"bookmarks": b.listing(), "github": b.config_public(), "recording": b.recording_segment() is not None,
+           "faultsOn": b.fork_matches(remote), "remote": remote})
 
 
 def api_bookmarks_add(h: HudHandler, q) -> None:
@@ -844,18 +874,28 @@ def api_bookmarks_add(h: HudHandler, q) -> None:
 
 def api_bookmarks_submit(h: HudHandler, q) -> None:
   body = h._json_body()
-  if not isinstance(body, dict) or not body.get("id"):
-    return h._error(400, "expected {id}")
+  if not isinstance(body, dict):
+    return h._error(400, "expected an object")
+  ids = body.get("ids") or ([body["id"]] if body.get("id") else None)
+  if not ids or not isinstance(ids, list):
+    return h._error(400, "expected {id} or {ids: [...]}")
   note = body.get("note")
   try:
-    mark = bookmarks().submit(str(body["id"]), None if note is None else str(note))
+    marks = bookmarks().submit([str(i) for i in ids], None if note is None else str(note))
   except PermissionError as e:
     return h._error(412, str(e))
   except RuntimeError as e:
     return h._error(409, str(e))
   except KeyError:
     return h._error(404, "no such bookmark")
-  h._json({"ok": True, "bookmark": mark})
+  h._json({"ok": True, "bookmarks": marks})
+
+
+def api_bookmarks_dismiss(h: HudHandler, q) -> None:
+  body = h._json_body()
+  if not isinstance(body, dict) or not isinstance(body.get("ids"), list):
+    return h._error(400, "expected {ids: [...]}")
+  h._json({"ok": True, "dismissed": bookmarks().dismiss([str(i) for i in body["ids"]])})
 
 
 def api_bookmarks_delete(h: HudHandler, q) -> None:
@@ -1094,6 +1134,7 @@ ROUTES = {
   ("GET", "/api/bookmarks"): api_bookmarks_get,
   ("POST", "/api/bookmarks"): api_bookmarks_add,
   ("POST", "/api/bookmarks/submit"): api_bookmarks_submit,
+  ("POST", "/api/bookmarks/dismiss"): api_bookmarks_dismiss,
   ("DELETE", "/api/bookmarks"): api_bookmarks_delete,
   ("PUT", "/api/bookmarks/github"): api_bookmarks_github,
   ("GET", "/api/overrides"): api_overrides_get,
