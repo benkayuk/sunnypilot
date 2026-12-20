@@ -1,0 +1,412 @@
+"""
+Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
+
+This file is part of sunnypilot and is licensed under the MIT License.
+See the LICENSE.md file in the root directory for more details.
+
+Bookmarks from OceanScape's "mark this moment" button, and submitting one as a GitHub issue.
+
+A bookmark notes the segment being recorded and how far into it, keeps that segment from the deleter (the
+same xattr loggerd sets for the comma's own bookmark button, so the two segments before it stay too), and
+snapshots what the HUD showed (speed, engagement, the alert). The list is a JSON file beside realdata.
+
+Submitting uploads the bookmarked segment's rlog and qcamera (and the segment before it, when the mark came
+in its first 20 s, since a mark usually comes after the thing it marks) as files on one "logs" release of
+the repo set in OceanScape, then opens an issue there linking them: the issues API takes no attachments.
+The repo should be private: an rlog holds the drive's GPS track. The token (a fine-grained one, Contents and
+Issues write on that repo only) is kept in a file readable by the comma's user only and is never sent back.
+"""
+import json
+import os
+import re
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+from openpilot.common.swaglog import cloudlog
+
+PRESERVE_ATTR_NAME = "user.preserve"   # system/loggerd/loggerd.h, read by the deleter
+PRESERVE_ATTR_VALUE = b"1"
+LOCK_NAME = "rlog.lock"                # loggerd keeps this in the segment it's writing
+SEGMENT_DIR_RE = re.compile(r"^(?P<route>.+)--(?P<seg>\d+)$")
+PREVIOUS_SEGMENT_S = 20.0              # a mark this early in a segment takes the one before it too
+MAX_BOOKMARKS = 100
+SEGMENT_WAIT_S = 90.0                  # how long a submit waits for the segment to finish recording
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+RELEASE_TAG = "logs"
+API = "https://api.github.com"
+UPLOADS = "https://uploads.github.com"
+TIMEOUT_S = 60
+UPLOAD_FILES = ("rlog.zst", "rlog.bz2", "rlog", "qcamera.ts")
+CONTEXT_SERVICES = ("carState", "selfdriveState", "carStateSP", "controlsState", "gpsLocationExternal")
+
+
+def boot_nanos() -> int:
+  """openpilot's logMonoTime clock."""
+  try:
+    return time.clock_gettime_ns(time.CLOCK_BOOTTIME)
+  except (AttributeError, OSError):
+    return time.monotonic_ns()
+
+
+def _setxattr(path: str, name: str, value: bytes) -> None:
+  try:
+    os.setxattr(path, name, value)
+  except (AttributeError, OSError):
+    from openpilot.system.loggerd.xattr_cache import setxattr
+    setxattr(path, name, value)
+
+
+def _read_json(path: str, default):
+  try:
+    with open(path) as f:
+      return json.load(f)
+  except (OSError, ValueError):
+    return default
+
+
+def _write_json(path: str, data, mode: int = 0o644) -> None:
+  tmp = f"{path}.tmp"
+  fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+  with os.fdopen(fd, "w") as f:
+    json.dump(data, f, indent=1)
+  os.chmod(tmp, mode)
+  os.replace(tmp, path)
+
+
+class GitHubError(Exception):
+  pass
+
+
+class GitHub:
+  """The few REST calls a submit needs, stdlib only."""
+
+  def __init__(self, repo: str, token: str, opener=None):
+    self.repo = repo
+    self.token = token
+    self.open = opener or urllib.request.urlopen
+
+  def _req(self, method: str, url: str, body=None, headers: dict | None = None, length: int | None = None):
+    h = {"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
+         "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "sunnypilot-webhud"}
+    data = body
+    if isinstance(body, (dict, list)):
+      data = json.dumps(body).encode()
+      h["Content-Type"] = "application/json"
+    if length is not None:
+      h["Content-Length"] = str(length)
+    h.update(headers or {})
+    req = urllib.request.Request(url, data=data, headers=h, method=method)
+    try:
+      with self.open(req, timeout=TIMEOUT_S if length is None else max(TIMEOUT_S, length / 50_000)) as r:
+        raw = r.read()
+        return r.status, (json.loads(raw) if raw else None)
+    except urllib.error.HTTPError as e:
+      try:
+        detail = json.loads(e.read() or b"{}")
+      except ValueError:
+        detail = {}
+      return e.code, detail
+
+  def _check(self, status: int, body, what: str):
+    if status >= 300:
+      msg = (body or {}).get("message") if isinstance(body, dict) else None
+      if status in (401, 403):
+        msg = f"{msg or 'refused'} (check the token can write Contents and Issues on {self.repo})"
+      elif status == 404:
+        msg = f"{self.repo} not found, or the token can't see it"
+      raise GitHubError(f"{what}: HTTP {status} {msg or ''}".strip())
+    return body
+
+  def release(self) -> dict:
+    status, body = self._req("GET", f"{API}/repos/{self.repo}/releases/tags/{RELEASE_TAG}")
+    if status == 200:
+      return body
+    if status != 404:
+      self._check(status, body, "finding the logs release")
+    status, body = self._req("POST", f"{API}/repos/{self.repo}/releases", {
+      "tag_name": RELEASE_TAG, "name": "Logs", "body": "Drive logs submitted from OceanScape bookmarks. Each issue links its own files.",
+    })
+    if status == 422:
+      raise GitHubError(f"couldn't make the logs release in {self.repo}: it needs at least one commit (add a README)")
+    return self._check(status, body, "making the logs release")
+
+  def upload(self, release: dict, path: str, name: str, progress=None) -> str:
+    """The file's download URL; a file already there under that name is reused."""
+    for a in release.get("assets") or []:
+      if a.get("name") == name:
+        return a["browser_download_url"]
+    size = os.path.getsize(path)
+    with open(path, "rb") as f:
+      reader = _CountingReader(f, progress)
+      status, body = self._req("POST", f"{UPLOADS}/repos/{self.repo}/releases/{release['id']}/assets?name={name}", reader,
+                               {"Content-Type": "application/octet-stream"}, length=size)
+    if status == 422:   # uploaded by an earlier try that lost its answer
+      status, body = self._req("GET", f"{API}/repos/{self.repo}/releases/{release['id']}/assets?per_page=100")
+      for a in self._check(status, body, "listing the release's files"):
+        if a.get("name") == name:
+          return a["browser_download_url"]
+    return self._check(status, body, f"uploading {name}")["browser_download_url"]
+
+  def issue(self, title: str, body: str) -> dict:
+    status, out = self._req("POST", f"{API}/repos/{self.repo}/issues", {"title": title, "body": body})
+    return self._check(status, out, "opening the issue")
+
+
+class _CountingReader:
+  def __init__(self, f, progress):
+    self.f = f
+    self.progress = progress
+
+  def read(self, n: int = -1) -> bytes:
+    b = self.f.read(n)
+    if b and self.progress:
+      self.progress(len(b))
+    return b
+
+
+class Bookmarks:
+  def __init__(self, log_root: str, store_dir: str | None = None, github_factory=GitHub):
+    self.log_root = log_root.rstrip("/")
+    store_dir = store_dir or os.path.dirname(self.log_root)
+    self.path = os.path.join(store_dir, "webhud_bookmarks.json")
+    self.config_path = os.path.join(store_dir, "webhud_github.json")
+    self.github_factory = github_factory
+    self.lock = threading.Lock()
+    self.submitting: str | None = None
+
+  # ---- storage ----------------------------------------------------------------------------------------------
+  def _load(self) -> list[dict]:
+    data = _read_json(self.path, [])
+    return data if isinstance(data, list) else []
+
+  def _save(self, items: list[dict]) -> None:
+    _write_json(self.path, items[-MAX_BOOKMARKS:])
+
+  def _update(self, bid: str, **fields) -> dict | None:
+    with self.lock:
+      items = self._load()
+      for b in items:
+        if b["id"] == bid:
+          b.update(fields)
+          self._save(items)
+          return b
+    return None
+
+  def config(self) -> dict:
+    c = _read_json(self.config_path, {})
+    return c if isinstance(c, dict) else {}
+
+  def config_public(self) -> dict:
+    c = self.config()
+    return {"repo": c.get("repo") or "", "token": bool(c.get("token"))}
+
+  def set_config(self, repo: str | None = None, token: str | None = None) -> dict:
+    c = self.config()
+    if repo is not None:
+      repo = repo.strip().removeprefix("https://github.com/").strip("/")
+      if repo and not REPO_RE.match(repo):
+        raise ValueError("repo must be owner/name")
+      c["repo"] = repo
+    if token is not None:
+      token = token.strip()
+      if token and (len(token) > 255 or not re.match(r"^[A-Za-z0-9_]+$", token)):
+        raise ValueError("that doesn't look like a GitHub token")
+      c["token"] = token
+    _write_json(self.config_path, c, 0o600)
+    return self.config_public()
+
+  # ---- segments ----------------------------------------------------------------------------------------------
+  def recording_segment(self) -> str | None:
+    """The segment loggerd is writing (it holds rlog.lock), newest first if there are stale locks."""
+    try:
+      entries = [e for e in os.scandir(self.log_root) if e.is_dir() and SEGMENT_DIR_RE.match(e.name)]
+    except OSError:
+      return None
+    locked = []
+    for e in entries:
+      try:
+        locked.append((os.stat(os.path.join(e.path, LOCK_NAME)).st_mtime, e.name))
+      except OSError:
+        pass
+    return max(locked)[1] if locked else None
+
+  def _segment_files(self, segment: str) -> list[str]:
+    d = os.path.join(self.log_root, segment)
+    out, have_rlog = [], False
+    for name in UPLOAD_FILES:
+      p = os.path.join(d, name)
+      if name.startswith("rlog"):
+        if have_rlog or not os.path.isfile(p):
+          continue
+        have_rlog = True
+      if os.path.isfile(p):
+        out.append(p)
+    return out
+
+  def _segments_for(self, b: dict) -> list[str]:
+    segs = [f"{b['route']}--{b['segment']}"]
+    if b.get("offset", 99) < PREVIOUS_SEGMENT_S and b["segment"] > 0:
+      segs.insert(0, f"{b['route']}--{b['segment'] - 1}")
+    return segs
+
+  def _recording(self, segment: str) -> bool:
+    return os.path.exists(os.path.join(self.log_root, segment, LOCK_NAME))
+
+  # ---- API ------------------------------------------------------------------------------------------------------
+  def add(self, note: str = "", local_time: str = "", context: dict | None = None) -> dict:
+    segment = self.recording_segment()
+    if segment is None:
+      raise LookupError("the comma isn't recording a drive")
+    m = SEGMENT_DIR_RE.match(segment)
+    seg_dir = os.path.join(self.log_root, segment)
+    try:
+      started = os.stat(os.path.join(seg_dir, LOCK_NAME)).st_mtime
+    except OSError:
+      started = time.time()  # noqa: TID251 (wall clock, like the lock file's mtime)
+    try:
+      _setxattr(seg_dir, PRESERVE_ATTR_NAME, PRESERVE_ATTR_VALUE)
+    except OSError:
+      cloudlog.exception(f"webhud: couldn't preserve {segment}")
+    now = time.time()  # noqa: TID251
+    b = {
+      "id": uuid.uuid4().hex[:12], "time": now, "localTime": str(local_time)[:64], "bootNanos": boot_nanos(),
+      "route": m.group("route"), "segment": int(m.group("seg")), "offset": round(max(0.0, now - started), 1),
+      "note": str(note)[:2000], "context": context or {}, "status": None, "issue": None,
+    }
+    with self.lock:
+      items = self._load()
+      items.append(b)
+      self._save(items)
+    cloudlog.warning(f"webhud: bookmark {b['id']} at {segment} +{b['offset']} s")
+    return b
+
+  def list(self) -> list[dict]:
+    items = self._load()
+    for b in items:
+      segs = self._segments_for(b)
+      b["files"] = [os.path.basename(p) for s in segs for p in self._segment_files(s)]
+      b["size"] = sum(os.path.getsize(p) for s in segs for p in self._segment_files(s))
+      b["recording"] = any(self._recording(s) for s in segs)
+      b["submitting"] = b["id"] == self.submitting
+    return list(reversed(items))
+
+  def delete(self, bid: str) -> bool:
+    with self.lock:
+      items = self._load()
+      kept = [b for b in items if b["id"] != bid]
+      self._save(kept)
+    return len(kept) != len(items)
+
+  def submit(self, bid: str, note: str | None = None, wait: bool = False) -> dict:
+    c = self.config()
+    if not c.get("repo") or not c.get("token"):
+      raise PermissionError("set the GitHub repo and token first")
+    with self.lock:
+      if self.submitting is not None:
+        raise RuntimeError("another bookmark is being submitted")
+      b = next((x for x in self._load() if x["id"] == bid), None)
+      if b is None:
+        raise KeyError(bid)
+      self.submitting = bid
+    if note is not None:
+      b = self._update(bid, note=str(note)[:2000]) or b
+    b = self._update(bid, status="Waiting to start") or b
+    t = threading.Thread(target=self._submit, args=(b, c), name="webhud-bookmark-submit", daemon=True)
+    t.start()
+    if wait:
+      t.join()
+    return b
+
+  def _submit(self, b: dict, c: dict) -> None:
+    bid = b["id"]
+    try:
+      segs = self._segments_for(b)
+      deadline = time.monotonic() + SEGMENT_WAIT_S
+      while any(self._recording(s) for s in segs) and time.monotonic() < deadline:
+        self._update(bid, status="Waiting for the segment to finish recording")
+        time.sleep(2)
+      files = [(s, p) for s in segs for p in self._segment_files(s)]
+      if not files:
+        raise GitHubError("the segment's files are gone")
+      gh = self.github_factory(c["repo"], c["token"])
+      self._update(bid, status="Preparing")
+      release = gh.release()
+      total = sum(os.path.getsize(p) for _, p in files)
+      sent = [0]
+      last = [0.0]
+
+      def progress(n: int) -> None:
+        sent[0] += n
+        if time.monotonic() - last[0] > 1:
+          last[0] = time.monotonic()
+          self._update(bid, status=f"Uploading {sent[0] * 100 // max(1, total)}%")
+
+      links = []
+      for seg, p in files:
+        name = f"{seg}--{os.path.basename(p)}"
+        url = gh.upload(release, p, name, progress)
+        links.append((name, os.path.getsize(p), url))
+      self._update(bid, status="Opening the issue")
+      issue = gh.issue(issue_title(b), issue_body(b, links))
+      self._update(bid, status="Submitted", issue={"number": issue.get("number"), "url": issue.get("html_url")})
+      cloudlog.warning(f"webhud: bookmark {bid} submitted as {issue.get('html_url')}")
+    except Exception as e:
+      cloudlog.exception(f"webhud: bookmark {bid} submit failed")
+      self._update(bid, status=f"Failed: {e}")
+    finally:
+      self.submitting = None
+
+
+def issue_title(b: dict) -> str:
+  note = " ".join((b.get("note") or "").split())
+  when = b.get("localTime") or time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(b["time"]))
+  return f"{when}: {note[:80]}" if note else f"Bookmark {when}"
+
+
+def _mb(n: int) -> str:
+  return f"{n / 1e6:.1f} MB"
+
+
+def issue_body(b: dict, links: list[tuple[str, int, str]]) -> str:
+  utc = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(b["time"]))
+  lines = [
+    (b.get("note") or "_No note._").strip(), "",
+    "| | |", "|---|---|",
+    f"| When | {b.get('localTime') or ''} ({utc}) |",
+    f"| Route | `{b['route']}` |",
+    f"| Segment | {b['segment']}, {b['offset']:.0f} s in |",
+    f"| Boot time | {b['bootNanos']} ns (logMonoTime clock) |",
+  ]
+  ctx = b.get("context") or {}
+  for key, label in (("speed", "Speed"), ("engaged", "Engaged"), ("lateral", "Steering"), ("autospeed", "Autospeed"),
+                     ("takeoverHeld", "Takeover held"), ("alert", "Alert")):
+    if ctx.get(key) not in (None, ""):
+      lines.append(f"| {label} | {ctx[key]} |")
+  lines += ["", "**Files** (download needs access to this repo):", ""]
+  lines += [f"- [{name}]({url}) ({_mb(size)})" for name, size, url in links]
+  return "\n".join(lines) + "\n"
+
+
+def context_from_services(services: dict) -> dict:
+  """What the HUD was showing, from the stream's latest compact services."""
+  cs = services.get("carState") or {}
+  ss = services.get("selfdriveState") or {}
+  sp = services.get("carStateSP") or {}
+  mads = (services.get("selfdriveStateSP") or {}).get("mads") or {}
+  out = {}
+  v = cs.get("vEgo")
+  if isinstance(v, (int, float)):
+    out["speed"] = f"{v:.1f} m/s ({v * 3.6:.0f} km/h, {v * 2.237:.0f} mph)"
+  if "enabled" in ss:
+    out["engaged"] = "yes" if ss.get("enabled") else "no"
+  if "active" in mads:
+    out["lateral"] = "steering" if mads.get("active") else "off"
+  if "takeoverHeld" in sp:
+    out["takeoverHeld"] = "yes" if sp.get("takeoverHeld") else "no"
+  alert = " / ".join(t for t in (ss.get("alertText1"), ss.get("alertText2")) if t)
+  if alert:
+    out["alert"] = alert
+  return out
