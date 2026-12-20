@@ -1,0 +1,7 @@
+{
+  "_comment": "Where commas on this fork send fault reports (relay/worker.js). key is only a filter against casual traffic, not a secret. url is empty until the Worker is deployed.",
+  "owner": "benkayuk",
+  "maintainer": "Ben",
+  "url": "",
+  "key": "kaueOoKeLHykMQzCFOdpIYKeoJbo9OAx"
+}

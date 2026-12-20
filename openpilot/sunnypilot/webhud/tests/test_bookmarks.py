@@ -7,7 +7,7 @@ import unittest
 import urllib.error
 
 from openpilot.sunnypilot.webhud import bookmarks as bm
-from openpilot.sunnypilot.webhud.bookmarks import Bookmarks, FaultWatcher, GitHub, context_from_services, issue_body, issue_title
+from openpilot.sunnypilot.webhud.bookmarks import Bookmarks, FaultWatcher, GitHub, Relay, context_from_services, issue_body, issue_title
 
 ROUTE = "0000002a--07c7b455da"
 
@@ -80,9 +80,11 @@ class TestBookmarks(unittest.TestCase):
       open(os.path.join(d, "rlog.lock"), "w").close()
     return d
 
-  def store(self, server=None) -> Bookmarks:
+  def store(self, server=None, relay=None, remote="https://github.com/benkayuk/sunnypilot.git") -> Bookmarks:
     factory = (lambda repo, token: GitHub(repo, token, opener=server)) if server else GitHub
-    return Bookmarks(self.root, github_factory=factory)
+    relay_factory = (lambda url, key, dongle: Relay(url, key, dongle, opener=server)) if server else Relay
+    return Bookmarks(self.root, github_factory=factory, relay_factory=relay_factory, relay=relay or {},
+                     remote_fn=lambda: remote, dongle_fn=lambda: "0123456789abcdef")
 
   def test_add_needs_recording(self):
     self.segment(0)
@@ -113,7 +115,7 @@ class TestBookmarks(unittest.TestCase):
     with self.assertRaises(ValueError):
       s.set_config(token="abc def")
     out = s.set_config(repo="https://github.com/benkayuk/fisker-logs/", token="github_pat_ABC123")
-    assert out == {"repo": "benkayuk/fisker-logs", "token": True}
+    assert out == {"repo": "benkayuk/fisker-logs", "token": True, "via": "github", "maintainer": None}
     assert os.stat(s.config_path).st_mode & 0o077 == 0
     assert "github_pat" not in json.dumps(s.config_public())
 
@@ -241,6 +243,48 @@ class TestBookmarks(unittest.TestCase):
         break
       time.sleep(0.02)
     assert s.listing()[0]["status"] == "Submitted" and not s.listing()[0]["queued"]
+
+  def test_relay_for_drivers_on_the_fork(self):
+    relay = {"owner": "benkayuk", "maintainer": "Ben", "url": "https://relay.example/", "key": "k"}
+    calls = []
+    def server(req, timeout=None):
+      body = req.data
+      if hasattr(body, "read"):
+        body = b"".join(iter(lambda: body.read(1 << 16), b""))
+      calls.append((req.full_url, dict(req.header_items()), body))
+      if "/v1/file" in req.full_url:
+        return FakeResponse(200, {"url": "https://github.com/benkayuk/fisker-logs/releases/download/logs/x"})
+      return FakeResponse(200, {"number": 12})
+    self.segment(3, recording=True)
+    other = self.store(server, relay, remote="https://github.com/moistpope/sunnypilot.git")
+    assert not other.fork_matches() and other.config_public()["via"] is None
+    s = self.store(server, relay)
+    assert s.fork_matches() and s.config_public() == {"repo": "", "token": False, "via": "relay", "maintainer": "Ben"}
+    w = FaultWatcher(s, s.remote_fn)
+    m = w.update("controlsMismatch/immediateDisable", "TAKE CONTROL IMMEDIATELY", "Controls Mismatch", now=1)
+    assert m is not None
+    os.remove(os.path.join(self.root, f"{ROUTE}--3", "rlog.lock"))
+    s.submit(m["id"], wait=True)
+    done = s.listing()[0]
+    assert done["status"] == "Submitted" and done["issue"] == {"number": 12, "url": None}
+    assert calls[0][0] == f"https://relay.example/v1/file?name={ROUTE}--3--rlog.zst&dongle=0123456789abcdef"
+    assert all(c[1]["X-report-key"] == "k" for c in calls)
+    issue = json.loads(calls[-1][2])
+    assert issue["dongle"] == "0123456789abcdef" and "Controls Mismatch" in issue["title"]
+
+  def test_relay_not_deployed_or_refused(self):
+    self.segment(3, recording=True)
+    s = self.store(relay={"owner": "benkayuk", "url": "", "key": "k"})
+    assert not s.fork_matches()
+    b = s.add("x")
+    with self.assertRaises(PermissionError):
+      s.submit(b["id"])
+    def refuse(req, timeout=None):
+      raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, io.BytesIO(b'{"error": "forbidden"}'))
+    s = self.store(refuse, {"owner": "benkayuk", "url": "https://relay.example", "key": "bad"})
+    os.remove(os.path.join(self.root, f"{ROUTE}--3", "rlog.lock"))
+    s.submit(b["id"], wait=True)
+    assert s.listing()[0]["status"] == "Failed: report relay: HTTP 403 forbidden"
 
   def test_title_and_context(self):
     b = {"time": 0, "note": "", "localTime": "", "route": ROUTE, "segment": 1, "offset": 3, "bootNanos": 5, "context": {}}
