@@ -265,6 +265,9 @@ def car_state_sp(cs) -> dict:
     } if direction and direction != "none" else None,
     # the driver has taken the wheel while lateral is engaged ("You Are Steering"): OceanScape's wheel turns orange
     "steeringYielded": bool(_g(cs, "steeringYielded", False)),
+    # Fisker: the car port still leaves the car as stock until its ADAS has started and the car is stopped or
+    # driving steadily (card ready_to_take_over); OceanScape shows "not ready yet" until it's clear
+    "takeoverHeld": bool(_g(cs, "takeoverHeld", False)),
   }
 
 

@@ -44,6 +44,7 @@ from typing import Any
 
 from openpilot.common.swaglog import cloudlog
 from openpilot.sunnypilot.selfdrive.car.fisker_takeover import valid as takeover_torque_valid
+from openpilot.sunnypilot.webhud.bookmarks import Bookmarks, context_from_services
 from openpilot.sunnypilot.webhud.demo import DemoSource
 from openpilot.sunnypilot.webhud.mdns import MdnsPublisher, ipv4_interfaces
 from openpilot.sunnypilot.webhud.navturn import NavTurnPublisher
@@ -62,7 +63,7 @@ Oceanfront View app (https://github.com/moistpope/oceanfront-view): on the car's
 PC run `python3 serve.py --bridge <this host>` from its checkout and open http://localhost:18088, or set
 WEBHUD_PAGE_DIR to that checkout and this process serves the page too.
 
-Endpoints: /api/status, /api/routes, /api/replay, /api/upload, /api/params, /api/overrides, /api/ssh, /map/...,
+Endpoints: /api/status, /api/routes, /api/replay, /api/upload, /api/params, /api/overrides, /api/ssh, /api/bookmarks, /map/...,
 /dbc/fisker_ocean_adas_world.dbc, /dbc/fisker_ocean_mrr.dbc, the WebSocket at /ws and the camera view's at /video.
 """
 DEFAULT_PORT = int(os.getenv("WEBHUD_PORT", "8088"))
@@ -811,6 +812,64 @@ def api_upload(h: HudHandler, q) -> None:
   h._json({"ok": True, "route": route})
 
 
+# ---- bookmarks (bookmarks.py): OceanScape's "mark this moment", and submitting one as a GitHub issue ----
+# Marking works while driving (that's when it's used); like every write, local network only.
+
+_BOOKMARKS: Bookmarks | None = None
+
+
+def bookmarks() -> Bookmarks:
+  global _BOOKMARKS
+  if _BOOKMARKS is None:
+    roots, _ = data_roots()
+    _BOOKMARKS = Bookmarks(roots[0])
+  return _BOOKMARKS
+
+
+def api_bookmarks_get(h: HudHandler, q) -> None:
+  b = bookmarks()
+  h._json({"bookmarks": b.list(), "github": b.config_public(), "recording": b.recording_segment() is not None})
+
+
+def api_bookmarks_add(h: HudHandler, q) -> None:
+  body = h._json_body() or {}
+  if not isinstance(body, dict):
+    return h._error(400, "expected an object")
+  services = dict(h.server.engine.builder.services) if h.server.engine.mode == "live" else {}
+  try:
+    mark = bookmarks().add(str(body.get("note") or ""), str(body.get("localTime") or ""), context_from_services(services))
+  except LookupError as e:
+    return h._error(409, str(e))
+  h._json({"ok": True, "bookmark": mark})
+
+
+def api_bookmarks_submit(h: HudHandler, q) -> None:
+  body = h._json_body()
+  if not isinstance(body, dict) or not body.get("id"):
+    return h._error(400, "expected {id}")
+  note = body.get("note")
+  try:
+    mark = bookmarks().submit(str(body["id"]), None if note is None else str(note))
+  except PermissionError as e:
+    return h._error(412, str(e))
+  except RuntimeError as e:
+    return h._error(409, str(e))
+  except KeyError:
+    return h._error(404, "no such bookmark")
+  h._json({"ok": True, "bookmark": mark})
+
+
+def api_bookmarks_delete(h: HudHandler, q) -> None:
+  h._json({"ok": bookmarks().delete(q.get("id", [""])[0])})
+
+
+def api_bookmarks_github(h: HudHandler, q) -> None:
+  body = h._json_body()
+  if not isinstance(body, dict):
+    return h._error(400, "expected an object")
+  h._json(bookmarks().set_config(body.get("repo"), body.get("token")))
+
+
 def api_route_turn(h: HudHandler, q) -> None:
   # the head unit nav app's next turn, from OceanScape's Android app, for card (navturn.py); a write, so local only
   body = h._json_body()
@@ -1033,6 +1092,11 @@ ROUTES = {
   ("GET", "/api/params"): api_params_get,
   ("PUT", "/api/params"): api_params_put,
   ("POST", "/api/route_turn"): api_route_turn,
+  ("GET", "/api/bookmarks"): api_bookmarks_get,
+  ("POST", "/api/bookmarks"): api_bookmarks_add,
+  ("POST", "/api/bookmarks/submit"): api_bookmarks_submit,
+  ("DELETE", "/api/bookmarks"): api_bookmarks_delete,
+  ("PUT", "/api/bookmarks/github"): api_bookmarks_github,
   ("GET", "/api/overrides"): api_overrides_get,
   ("PUT", "/api/overrides"): api_overrides_put,
   ("DELETE", "/api/overrides"): api_overrides_delete,
