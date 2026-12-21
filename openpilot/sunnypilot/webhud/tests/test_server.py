@@ -74,11 +74,21 @@ class TestServer(OpenpilotTestCase):
     status, body, _ = self.request("GET", "/api/status")
     st = json.loads(body)
     assert status == 200 and st["hostname"] == "sunnypilot-test.local" and st["overrides"]
+    assert "busy" in st and st["busy"] is None
     # the page decodes the buses itself, with the DBCs served as files (the radar's lives in opendbc)
     status, body, res = self.request("GET", "/dbc/fisker_ocean_adas_world.dbc")
     assert status == 200 and body.count(b"\nBO_ ") > 80 and "max-age" in res.getheader("Cache-Control")
     status, body, _ = self.request("GET", "/dbc/fisker_ocean_mrr.dbc")
     assert status == 200 and b"MRR_" in body
+
+  def test_busy_reason(self):
+    # comma reboots and updates wait for sunnypilot to let go, and while moving for the car's own ACC too
+    br = webhud_server.busy_reason
+    assert br(False, False, False, False) is None and br(True, False, False, False) is None
+    assert br(False, False, False, True) is None          # ACC holding at a stop: fine
+    assert br(True, False, False, True) == "the car's ACC is on"
+    assert br(False, True, False, False) == "sunnypilot is steering"
+    assert br(False, False, True, False) == "Autospeed is driving the speed"
 
   def test_static_validators(self):
     # every file can be checked with a 304 instead of sent again
