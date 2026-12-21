@@ -383,6 +383,20 @@ class Engine:
       time.sleep(max(0.0, period - (time.monotonic() - now_wall)))
 
 
+def busy_reason(moving: bool, steering: bool, long_active: bool, car_acc: bool) -> str | None:
+  """Why a comma reboot or update must wait, or None. Never while sunnypilot steers or drives the speed (Autospeed);
+  while moving, not with the car's own ACC on either: the reboot hands the ADAS's bus back to the car's wiring and
+  takes it again ~40 s later, and either relay switch could drop the ACC at speed. OceanScape's Comma tab and its
+  actions.sh hold the same rule."""
+  if steering:
+    return "sunnypilot is steering"
+  if long_active:
+    return "Autospeed is driving the speed"
+  if moving and car_acc:
+    return "the car's ACC is on"
+  return None
+
+
 class _VehicleMonitor:
   """Watches the real car even while replaying, to gate replay and settings writes, and to bookmark faults
   (bookmarks.py FaultWatcher) whether or not OceanScape is watching."""
@@ -391,6 +405,7 @@ class _VehicleMonitor:
     self.sm = None
     self.moving = False
     self.onroad = False
+    self.busy: str | None = None   # why a reboot or update must wait (busy_reason), None when it can go ahead
     self._next_try = 0.0
     self.params = params
     self.faults: FaultWatcher | None = None
@@ -416,7 +431,7 @@ class _VehicleMonitor:
       self._next_try = time.monotonic() + 30.0
       try:
         import openpilot.cereal.messaging as messaging
-        self.sm = messaging.SubMaster(["carState", "deviceState", "selfdriveState"])   # conflated: the latest; alerts last seconds
+        self.sm = messaging.SubMaster(["carState", "deviceState", "selfdriveState", "carControl"])   # conflated: the latest; alerts last seconds
         if self.params is not None:
           self.faults = FaultWatcher(bookmarks(self.params), self._remote, self._context)
       except Exception:
@@ -424,6 +439,10 @@ class _VehicleMonitor:
     self.sm.update(0)
     self.onroad = bool(self.sm.alive["deviceState"] and self.sm["deviceState"].started)
     self.moving = bool(self.sm.alive["carState"] and self.sm["carState"].vEgo > MOVING_SPEED)
+    cc = self.sm["carControl"] if self.sm.alive["carControl"] else None
+    cs = self.sm["carState"] if self.sm.alive["carState"] else None
+    self.busy = busy_reason(self.moving, bool(cc and cc.latActive), bool(cc and cc.longActive),
+                            bool(cs and cs.cruiseState.enabled))
     if self.faults is not None and self.sm.updated["selfdriveState"]:
       ss = self.sm["selfdriveState"]
       self.faults.update(ss.alertType, ss.alertText1, ss.alertText2)
@@ -760,6 +779,7 @@ def status_payload(server: HudServer) -> dict:
     "liveError": engine.live_error,
     "onroad": engine.monitor.onroad,
     "moving": engine.monitor.moving,
+    "busy": engine.monitor.busy,   # OceanScape holds comma reboots and updates while this says why
     "overrides": server.overrides_api.supported,
     "video": True,   # /video, the camera view
   }
