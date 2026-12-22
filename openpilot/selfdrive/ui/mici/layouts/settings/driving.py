@@ -26,7 +26,7 @@ class DrivingLayoutMici(NavScroller):
                                              "Only above 31 mph (50 km/h), with no turn signal.")
     always_on_dm_toggle = BigParamControl("always-on driver monitor", "AlwaysOnDM", description="Monitor the driver even when sunnypilot is not engaged.")
     # Fisker: sunnypilot's speed control (Autospeed) through the car's ACC; off = the car's own ACC
-    self._autospeed_toggle = BigParamControl("autospeed (experimental)", "FiskerAutospeed",
+    self._autospeed_toggle = BigParamControl("autospeed", "FiskerAutospeed",
                                              description="With the car's ACC engaged, sunnypilot controls the speed: " +
                                                          "following, curves, red lights, stop and go.\n" +
                                                          "Off: the car's own ACC. Switches at once, even while driving.")

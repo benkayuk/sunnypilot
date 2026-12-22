@@ -61,7 +61,7 @@ class FiskerSettings(BrandSettings):
 
     # openpilot's longitudinal plan (Autospeed) drives through the car's ACC; off = the car's own ACC drives
     self.autospeed_toggle = toggle_item_sp(
-      tr("Autospeed (experimental)"),
+      tr("Autospeed"),
       tr("With the car's ACC engaged, sunnypilot controls speed: following, curves, red lights and stop signs, " +
          "from +1.0 to -3.5 m/s². It stops and holds the car, and moves off again in traffic. The car's ACC " +
          "still runs underneath and takes back over for its emergency braking. Turn off to go back to the car's " +
