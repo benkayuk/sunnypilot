@@ -319,6 +319,7 @@ class Car:
         self.can_overrides.poll(self.params)
       if self.CP.brand == "fisker":
         self.CI.CS.override_torque = takeover_torque(self.params)  # ty: ignore[missing-attribute]  # Fisker CarState
+        self.CI.CS.autospeed_on = self.params.get_bool("FiskerAutospeed")  # ty: ignore[missing-attribute]  # live switch
 
       time.sleep(0.1)
 

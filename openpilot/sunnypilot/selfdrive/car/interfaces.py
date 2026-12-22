@@ -111,13 +111,13 @@ def initialize_params(params) -> list[dict[str, Any]]:
     "FiskerACCAutoSpeed",
     "FiskerACCTerrain",
     "FiskerAdasAuto",
+    "FiskerAutospeed",
     "FiskerBasicCruise",
     "FiskerCountryCode",
     "FiskerLateralType",
     "FiskerMadsArmed",
     "FiskerOverrideTorque",
     "FiskerSpeedLimitUnit",
-    "FiskerStopAssist",
     "FiskerTrafficSide",
   ])
 

@@ -187,6 +187,14 @@ class SelfdriveD:
 
     self.button_state_tracker = ButtonStateTracker()
 
+  @property
+  def op_long(self) -> bool:
+    """sunnypilot controls the speed. The Fisker is always set up for Autospeed, but only drives with it switched on
+    (FiskerAutospeed, live); switched off, its own ACC drives as on a car without openpilot longitudinal."""
+    if self.CP.brand == 'fisker':
+      return self.CP.openpilotLongitudinalControl and self.sm['carStateSP'].autospeedEnabled
+    return self.CP.openpilotLongitudinalControl
+
   def update_events(self, CS):
     """Compute onroadEvents from carState"""
 
@@ -404,13 +412,6 @@ class SelfdriveD:
     if self.sm['carStateSP'].steeringYielded:
       self.events_sp.add(custom.OnroadEventSP.EventName.steeringYielded)
 
-    # The car port is slowing the car's own ACC for a stop the model predicts, and wants the driver to finish it
-    stop_assist = self.sm['carStateSP'].stopAssist
-    if stop_assist == custom.CarStateSP.StopAssistState.slowing:
-      self.events_sp.add(custom.OnroadEventSP.EventName.stopAssistSlowing)
-    elif stop_assist == custom.CarStateSP.StopAssistState.brakeToStop:
-      self.events_sp.add(custom.OnroadEventSP.EventName.stopAssistBrake)
-
     # card still keeps the panda in pass-through, the car as stock, until the car port is ready (Fisker: its ADAS has started)
     if self.sm['carStateSP'].takeoverHeld:
       self.last_takeover_held_frame = self.sm.frame
@@ -461,7 +462,7 @@ class SelfdriveD:
           self.events.add(EventName.cameraFrameRate)
     if not REPLAY and self.rk.lagging:
       self.events.add(EventName.selfdrivedLagging)
-    if self.CP.openpilotLongitudinalControl:
+    if self.op_long:
       if self.sm['radarState'].radarErrors.canError:
         self.events.add(EventName.canError)
       elif self.sm['radarState'].radarErrors.radarUnavailableTemporary:
@@ -535,7 +536,7 @@ class SelfdriveD:
         self.events.add(EventName.steerSaturated)
 
     # Check for FCW
-    stock_long_is_braking = self.enabled and not self.CP.openpilotLongitudinalControl and CS.aEgo < -1.25
+    stock_long_is_braking = self.enabled and not self.op_long and CS.aEgo < -1.25
     model_fcw = self.sm['modelV2'].meta.hardBrakePredicted and not CS.brakePressed and not stock_long_is_braking
     planner_fcw = self.sm['longitudinalPlan'].fcw and self.enabled
     if (planner_fcw or model_fcw) and not self.CP.notCar:
@@ -559,7 +560,7 @@ class SelfdriveD:
       self.events.remove(EventName.canBusMissing)
 
     # Decrement personality on distance button press
-    if self.CP.openpilotLongitudinalControl:
+    if self.op_long:
       if any(not be.pressed and be.type == ButtonType.gapAdjustCruise for be in CS.buttonEvents):
         self.personality = (self.personality - 1) % 3
         self.params.put('LongitudinalPersonality', self.personality)
