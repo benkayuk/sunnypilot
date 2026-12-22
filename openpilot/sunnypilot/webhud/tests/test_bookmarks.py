@@ -5,6 +5,8 @@ import tempfile
 import time
 import unittest
 import urllib.error
+from email.message import Message
+from unittest import mock
 
 from openpilot.sunnypilot.webhud import bookmarks as bm
 from openpilot.sunnypilot.webhud.bookmarks import Bookmarks, FaultWatcher, GitHub, Relay, context_from_services, issue_body, issue_title
@@ -16,12 +18,6 @@ class FakeResponse(io.BytesIO):
   def __init__(self, status: int, body):
     super().__init__(json.dumps(body).encode())
     self.status = status
-
-  def __enter__(self):
-    return self
-
-  def __exit__(self, *a):
-    return False
 
 
 class FakeGitHubServer:
@@ -35,12 +31,13 @@ class FakeGitHubServer:
   def __call__(self, req, timeout=None):
     body = req.data
     if hasattr(body, "read"):
-      body = b"".join(iter(lambda: body.read(1 << 16), b""))
+      read = body.read
+      body = b"".join(iter(lambda: read(1 << 16), b""))
     self.calls.append((req.get_method(), req.full_url, body, dict(req.header_items())))
     url, method = req.full_url, req.get_method()
     if url.endswith("/releases/tags/logs"):
       if not self.release_exists:
-        raise urllib.error.HTTPError(url, 404, "Not Found", {}, io.BytesIO(b'{"message": "Not Found"}'))
+        raise urllib.error.HTTPError(url, 404, "Not Found", Message(), io.BytesIO(b'{"message": "Not Found"}'))
       return FakeResponse(200, {"id": 7, "assets": self.assets})
     if url.endswith("/releases") and method == "POST":
       self.release_exists = True
@@ -61,12 +58,12 @@ class TestBookmarks(unittest.TestCase):
     self.root = os.path.join(self.tmp.name, "realdata")
     os.makedirs(self.root)
     self.preserved = []
-    self._setxattr = bm._setxattr
-    bm._setxattr = lambda path, name, value: self.preserved.append(os.path.basename(path))
+    patcher = mock.patch.object(bm, "_setxattr", lambda path, name, value: self.preserved.append(os.path.basename(path)))
+    patcher.start()
+    self.addCleanup(patcher.stop)
     bm.SEGMENT_WAIT_S = 0.0
 
   def tearDown(self):
-    bm._setxattr = self._setxattr
     self.tmp.cleanup()
 
   def segment(self, n: int, recording: bool = False, size: int = 1000) -> str:
@@ -126,7 +123,7 @@ class TestBookmarks(unittest.TestCase):
     s = self.store(server)
     s.set_config(repo="o/r", token="tok")
     b = s.add("pulled left", "20 Dec 22:50")
-    b = s._update(b["id"], offset=5.0)   # early in segment 5: segment 4 goes too
+    b = s._update(b["id"], offset=5.0) or b   # early in segment 5: segment 4 goes too
     os.remove(os.path.join(self.root, f"{ROUTE}--5", "rlog.lock"))
     s.submit(b["id"], wait=True)
     done = s.listing()[0]
@@ -158,7 +155,7 @@ class TestBookmarks(unittest.TestCase):
   def test_submit_failure_is_reported(self):
     self.segment(2)
     def refuse(req, timeout=None):
-      raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, io.BytesIO(b'{"message": "Bad credentials"}'))
+      raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", Message(), io.BytesIO(b'{"message": "Bad credentials"}'))
     s = self.store(refuse)
     s.set_config(repo="o/r", token="tok")
     with s.lock:
@@ -250,7 +247,8 @@ class TestBookmarks(unittest.TestCase):
     def server(req, timeout=None):
       body = req.data
       if hasattr(body, "read"):
-        body = b"".join(iter(lambda: body.read(1 << 16), b""))
+        read = body.read
+        body = b"".join(iter(lambda: read(1 << 16), b""))
       calls.append((req.full_url, dict(req.header_items()), body))
       if "/v1/file" in req.full_url:
         return FakeResponse(200, {"url": "https://github.com/benkayuk/fisker-logs/releases/download/logs/x"})
@@ -280,7 +278,7 @@ class TestBookmarks(unittest.TestCase):
     with self.assertRaises(PermissionError):
       s.submit(b["id"])
     def refuse(req, timeout=None):
-      raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, io.BytesIO(b'{"error": "forbidden"}'))
+      raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", Message(), io.BytesIO(b'{"error": "forbidden"}'))
     s = self.store(refuse, {"owner": "benkayuk", "url": "https://relay.example", "key": "bad"})
     os.remove(os.path.join(self.root, f"{ROUTE}--3", "rlog.lock"))
     s.submit(b["id"], wait=True)

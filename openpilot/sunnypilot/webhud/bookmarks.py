@@ -236,7 +236,7 @@ class Bookmarks:
     self.remote_fn = remote_fn or str
     self.dongle_fn = dongle_fn or str
     self.lock = threading.Lock()
-    self.submitting: str | None = None
+    self.submitting: set[str] | None = None
 
   # ---- storage ----------------------------------------------------------------------------------------------
   def _load(self) -> list[dict]:
@@ -357,9 +357,9 @@ class Bookmarks:
   # ---- API ------------------------------------------------------------------------------------------------------
   def add(self, note: str = "", local_time: str = "", context: dict | None = None, auto: bool = False, fault: str = "") -> dict:
     segment = self.recording_segment()
-    if segment is None:
+    m = SEGMENT_DIR_RE.match(segment) if segment is not None else None
+    if segment is None or m is None:
       raise LookupError("the comma isn't recording a drive")
-    m = SEGMENT_DIR_RE.match(segment)
     seg_dir = os.path.join(self.log_root, segment)
     try:
       started = os.stat(os.path.join(seg_dir, LOCK_NAME)).st_mtime
