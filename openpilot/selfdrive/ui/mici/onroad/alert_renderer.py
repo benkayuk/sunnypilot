@@ -36,6 +36,17 @@ TURN_SIGNAL_BLINK_PERIOD = 1 / (80 / 60)  # Mazda heartbeat turn signal BPM
 
 DEBUG = False
 
+# alerts drawn as a small tag in the top right corner, so the set speed in the top left stays readable
+TAG_ALERTS = ('steeringYielded',)
+TAG_FONT_SIZE = 30
+TAG_MARGIN = 16
+TAG_PAD_X = 18
+TAG_HEIGHT = 48
+
+
+def is_tag_alert(alert: Alert | None) -> bool:
+  return alert is not None and bool(alert.alert_type) and alert.alert_type.split('/')[0] in TAG_ALERTS
+
 
 class IconSide(StrEnum):
   left = 'left'
@@ -185,6 +196,10 @@ class AlertRenderer(Widget, SpeedLimitAlertRenderer):
     else:
       self._prev_alert = alert
 
+    if is_tag_alert(alert):
+      self._draw_tag(alert)
+      return True
+
     self._draw_background(alert)
 
     # update speed limit UI states
@@ -218,6 +233,19 @@ class AlertRenderer(Widget, SpeedLimitAlertRenderer):
 
     rl.draw_texture_ex(alert_layout.icon.texture, rl.Vector2(pos_x, self._rect.y + alert_layout.icon.margin_y), 0.0, 1.0,
                        rl.Color(255, 255, 255, int(icon_alpha * self._alpha_filter.x)))
+
+  def _draw_tag(self, alert: Alert) -> None:
+    font = gui_app.font(FontWeight.DISPLAY)
+    text = alert.text1.lower()
+    text_size = measure_text_cached(font, text, TAG_FONT_SIZE)
+    width = text_size.x + 2 * TAG_PAD_X
+    x = self._rect.x + self._rect.width - TAG_MARGIN - width
+    y = self._alert_y_filter.x + TAG_MARGIN
+    color = ALERT_COLORS.get(alert.status, ALERT_COLORS[AlertStatus.normal])
+    rl.draw_rectangle_rounded(rl.Rectangle(x, y, width, TAG_HEIGHT), 1.0, 16,
+                              rl.Color(color.r, color.g, color.b, int(255 * 0.95 * self._alpha_filter.x)))
+    rl.draw_text_ex(font, text, rl.Vector2(x + TAG_PAD_X, y + (TAG_HEIGHT - text_size.y) / 2), TAG_FONT_SIZE, 0,
+                    rl.Color(255, 255, 255, int(255 * self._alpha_filter.x)))
 
   def _draw_background(self, alert: Alert) -> None:
     # draw top gradient for alert text at top
