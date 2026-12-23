@@ -171,6 +171,8 @@ class TestScreen(OpenpilotTestCase):
     page.send({"type": "touch", "phase": "down", "x": 0.5, "y": 0.25, "t": 1000})
     wait_for(lambda: got(1))
     other.send({"type": "touch", "phase": "down", "x": 0.1, "y": 0.1, "t": 5})   # one at a time
+    other.send({"type": "ping"})   # that one has been seen to, before the first lets go
+    other.until(OP_TEXT, lambda p: json.loads(p) == {"type": "pong"})
     page.send({"type": "touch", "phase": "move", "x": 0.25, "y": 0.25, "t": 1020})
     page.send({"type": "touch", "phase": "up", "x": 0.25, "y": 0.25, "t": 1040})
     wait_for(lambda: got(3))
