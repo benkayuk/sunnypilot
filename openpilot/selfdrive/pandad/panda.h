@@ -76,6 +76,8 @@ public:
   void can_send(const capnp::List<cereal::CanData>::Reader &can_data_list);
   bool can_receive(std::vector<can_frame>& out_vec);
   void can_reset_communications();
+  uint32_t take_resends() { return handle->resends.exchange(0); }
+  uint32_t take_nacks() { return handle->nacks.exchange(0); }
 
 protected:
   // for unit tests

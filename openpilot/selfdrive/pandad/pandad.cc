@@ -1,6 +1,8 @@
 #include "selfdrive/pandad/pandad.h"
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <bitset>
 #include <cassert>
 #include <cerrno>
@@ -22,6 +24,47 @@
 #define SATURATE_IL 1000
 
 ExitHandler do_exit;
+
+// How the link to the panda kept up, summed up once a second in the log. A read that comes late holds up
+// everything the panda has for us, and on the Fisker late reads go with late frames to the car.
+class LinkMonitor {
+public:
+  void read_done(double start, double end) {
+    read_max = std::max(read_max, end - start);
+    if (last_read > 0) {
+      gap_max = std::max(gap_max, end - last_read);
+      late_reads += (end - last_read) >= LATE_READ_MS;
+    }
+    last_read = end;
+  }
+
+  void jobs_done(double end) {
+    jobs_max = std::max(jobs_max, end - last_read);
+  }
+
+  void send_done(double duration) {
+    if (duration > send_max) send_max = duration;  // only the send thread raises it
+  }
+
+  void report(Panda *panda, bool log) {
+    const double send = send_max.exchange(0);
+    const uint32_t resends = panda->take_resends();
+    const uint32_t nacks = panda->take_nacks();
+    if (log) {
+      LOG("panda link: late reads %d, max ms: gap %.1f read %.1f jobs %.1f send %.1f, resends %u, nacks %u",
+          late_reads, gap_max, read_max, jobs_max, send, resends, nacks);
+    }
+    late_reads = 0;
+    gap_max = read_max = jobs_max = 0;
+  }
+
+private:
+  static constexpr double LATE_READ_MS = 15;  // reads are 10 ms apart
+
+  int late_reads = 0;
+  double last_read = 0, gap_max = 0, read_max = 0, jobs_max = 0;
+  std::atomic<double> send_max{0};
+};
 
 bool process_mads_heartbeat(SubMaster *sm) {
   const auto &mads = (*sm)["selfdriveStateSP"].getSelfdriveStateSP().getMads();
@@ -59,7 +102,7 @@ Panda *connect(std::string serial) {
   return panda.release();
 }
 
-void can_send_thread(Panda *panda, bool fake_send) {
+void can_send_thread(Panda *panda, LinkMonitor *link, bool fake_send) {
   util::set_thread_name("pandad_can_send");
 
   AlignedBuffer aligned_buf;
@@ -79,7 +122,9 @@ void can_send_thread(Panda *panda, bool fake_send) {
 
     // Don't send if older than 1 second
     if ((nanos_since_boot() - event.getLogMonoTime() < 1e9) && !fake_send) {
+      const double start = millis_since_boot();
       panda->can_send(event.getSendcan());
+      link->send_done(millis_since_boot() - start);
     } else {
       LOGE("sendcan too old to send: %" PRIu64 ", %" PRIu64, nanos_since_boot(), event.getLogMonoTime());
     }
@@ -355,7 +400,8 @@ void pandad_run(Panda *panda) {
   const bool fake_send = getenv("FAKESEND") != nullptr;
 
   // Start helper thread for event-driven sendcan.
-  std::thread send_thread(can_send_thread, panda, fake_send);
+  LinkMonitor link;
+  std::thread send_thread(can_send_thread, panda, &link, fake_send);
 
   RateKeeper rk("pandad", 100);
   SubMaster sm({"selfdriveState", "deviceState", "selfdriveStateSP"});
@@ -368,7 +414,9 @@ void pandad_run(Panda *panda) {
 
   // Main loop: receive CAN first, then process lower priority panda and peripheral state.
   while (!do_exit) {
+    const double read_start = millis_since_boot();
     can_recv(panda, &pm);
+    link.read_done(read_start, millis_since_boot());
 
     // Process peripheral state at 20 Hz
     if (rk.frame() % 5 == 0) {
@@ -402,6 +450,13 @@ void pandad_run(Panda *panda) {
       } else {
         LOGD("%s", log.c_str());
       }
+    }
+
+    link.jobs_done(millis_since_boot());
+
+    // Between the slower jobs above
+    if (rk.frame() % 100 == 57) {
+      link.report(panda, is_onroad);
     }
 
     rk.keepTime();

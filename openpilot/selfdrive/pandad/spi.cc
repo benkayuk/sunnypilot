@@ -242,6 +242,7 @@ int PandaSpiHandle::spi_transfer_retry(uint8_t endpoint, uint8_t *tx_data, uint1
       // a new id, since the panda would answer the same id with the same NACK
       id = random_id();
       nack_count += 1;
+      nacks++;
       if (nack_count > 3) {
         usleep(std::clamp(nack_count*10, 200, 2000));
       }
@@ -380,5 +381,6 @@ int PandaSpiHandle::spi_transfer(uint8_t endpoint, uint32_t id, uint8_t *tx_data
     if (millis_since_boot() > alive + SPI_SILENT_TIMEOUT) {
       return SpiError::SILENT;
     }
+    resends++;
   }
 }

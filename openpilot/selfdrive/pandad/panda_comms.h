@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -24,6 +25,9 @@ public:
   void cleanup();
 
   static std::vector<std::string> list();
+
+  std::atomic<uint32_t> resends{0};  // requests sent again, since the panda wasn't ready for them
+  std::atomic<uint32_t> nacks{0};    // requests the panda turned down, since its CAN TX buffers were full
 
 private:
   int spi_fd = -1;
