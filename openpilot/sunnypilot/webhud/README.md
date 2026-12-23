@@ -52,6 +52,7 @@ serves the page as well (`/`, `/vendor/`, `/models/`, `/dbc/` from that checkout
 | `mdns.py` | Publishes `sunnypilot.local` as an alias + `_http._tcp` service through avahi's D-Bus API (jeepney); falls back to a built-in A-record responder. Doesn't change the device hostname. |
 | `maptiles.py` | OSM road tiles (mapd's cells, downloaded on first use), Overpass point features, and the prefetch of everything within a radius of the car. |
 | `video.py` | The camera view's `/video` socket: turns the livestream encoder on while watched, passes its frames through and sends the overlay and the camera projection. |
+| `screen.py` | The comma's own screen on the car's, `/screen`: the UI's picture as JPEGs, and touches back to it (`system/ui/sunnypilot/lib/remote_screen.py` is the UI's side). |
 | `websocket.py` | The WebSocket framing. |
 | `paths.py` | Where the DBCs are, and the optional page directory. |
 | `../selfdrive/car/can_overrides.py` | Validates/applies `FiskerCanOverrides`; card polls it at 10 Hz and updates the dicts carcontroller reads, in place. |
@@ -78,6 +79,9 @@ only their latest frame per tick); the client sends `{type: replay, ...}`, and m
 WebSocket `/video?camera=road|wide`: binary frames (a 16-byte header `<BBHIQ`: kind 1, flags bit 0 =
 keyframe, camera 0 road / 1 wide, frameId, timestampEof ns; then the Annex B access unit) and text
 `{type: hello | calib | model | hud | error}` (`video.py` has the fields); the client sends `{type: camera, camera}`.
+WebSocket `/screen`: the server sends `{type: hello, nonce}`, the client answers `{type: auth, publicKey, signature}`
+with the nonce signed by a key in `GithubSshKeys`, and only then gets the screen (JPEGs) and may touch it
+(`screen.py` has the messages).
 
 Writes are accepted from private addresses only, never cross-origin, and CAN override changes, SSH keys and
 replay are refused while the car is moving (replay also stops itself if the car starts moving).

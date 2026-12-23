@@ -49,6 +49,8 @@ from openpilot.sunnypilot.webhud.demo import DemoSource
 from openpilot.sunnypilot.webhud.mdns import MdnsPublisher, ipv4_interfaces
 from openpilot.sunnypilot.webhud.navturn import NavTurnPublisher
 from openpilot.sunnypilot.webhud.paths import STATIC_DIR, STATIC_FILES, STATIC_ROOTS
+from openpilot.sunnypilot.webhud.screen import ScreenHub
+from openpilot.sunnypilot.webhud.screen import serve as serve_screen
 from openpilot.sunnypilot.webhud.sources import LiveSource, ReplaySource, list_routes
 from openpilot.sunnypilot.webhud.state import BUS_PT, StreamBuilder, merge_ticks
 from openpilot.sunnypilot.webhud.video import VideoHub, VideoViewer
@@ -64,7 +66,8 @@ PC run `python3 serve.py --bridge <this host>` from its checkout and open http:/
 WEBHUD_PAGE_DIR to that checkout and this process serves the page too.
 
 Endpoints: /api/status, /api/routes, /api/replay, /api/upload, /api/params, /api/overrides, /api/ssh, /api/bookmarks, /map/...,
-/dbc/fisker_ocean_adas_world.dbc, /dbc/fisker_ocean_mrr.dbc, the WebSocket at /ws and the camera view's at /video.
+/dbc/fisker_ocean_adas_world.dbc, /dbc/fisker_ocean_mrr.dbc, the WebSocket at /ws, the camera view's at /video and
+the comma's screen at /screen.
 """
 DEFAULT_PORT = int(os.getenv("WEBHUD_PORT", "8088"))
 DEFAULT_HOSTNAME = os.getenv("WEBHUD_HOSTNAME", "sunnypilot")
@@ -464,6 +467,7 @@ class HudServer(ThreadingHTTPServer):
   all_ports: list[int]
   overrides_api: "OverridesApi"
   video: VideoHub
+  screen: ScreenHub
   hostname: str
   port: int
   mdns: MdnsPublisher | None
@@ -552,6 +556,8 @@ class HudHandler(BaseHTTPRequestHandler):
         return self._websocket()
       if path == "/video" and method == "GET":
         return self._video(query)
+      if path == "/screen" and method == "GET":
+        return self._screen()
       if path.startswith("/map/tile/") and method == "GET":
         return self._map_tile(path)
       if path.startswith("/map/features/") and method == "GET":
@@ -738,6 +744,12 @@ class HudHandler(BaseHTTPRequestHandler):
       hub.remove(viewer)
       viewer.close()
 
+  # the comma's own screen, and touches back to it (screen.py), for a device the comma lets in over SSH
+  def _screen(self) -> None:
+    ws = self._upgrade()
+    if ws is not None:
+      serve_screen(ws, self.server.screen, lambda line: ssh_key_known(self.server.params, line))
+
   def _ws_message(self, client: Client, msg: str) -> None:
     try:
       data = json.loads(msg)
@@ -782,6 +794,7 @@ def status_payload(server: HudServer) -> dict:
     "busy": engine.monitor.busy,   # OceanScape holds comma reboots and updates while this says why
     "overrides": server.overrides_api.supported,
     "video": True,   # /video, the camera view
+    "screen": True,  # /screen, the comma's own screen and touches back to it
   }
 
 
@@ -1023,6 +1036,11 @@ def _ssh_blob(line: str) -> bytes | None:
     return None
 
 
+def ssh_key_known(params, line: str) -> bool:
+  blob = _ssh_blob(line)
+  return blob is not None and any(_ssh_blob(known) == blob for known in _ssh_keys(params))
+
+
 def api_ssh_get(h: "HudHandler", q) -> None:
   keys = []
   for line in _ssh_keys(h.server.params):
@@ -1184,9 +1202,10 @@ ROUTES = {
 # ---- entry point -------------------------------------------------------------------------------
 
 def make_server(host: str, port: int, engine: Engine, params, overrides_api: OverridesApi, hostname: str,
-                video: VideoHub | None = None) -> HudServer:
+                video: VideoHub | None = None, screen: ScreenHub | None = None) -> HudServer:
   server = HudServer((host, port), HudHandler)
   server.video = video if video is not None else VideoHub(params)
+  server.screen = screen if screen is not None else ScreenHub()
   server.engine = engine
   server.params = params
   server.overrides_api = overrides_api
@@ -1227,10 +1246,11 @@ def main(argv: list[str] | None = None) -> None:
   overrides_api = OverridesApi(params, engine.builder, engine.monitor)
 
   video = VideoHub(params)
-  servers = [make_server(args.host, args.port, engine, params, overrides_api, args.hostname, video)]
+  screen = ScreenHub()
+  servers = [make_server(args.host, args.port, engine, params, overrides_api, args.hostname, video, screen)]
   if not args.no_port80 and args.port != 80:
     try:
-      servers.append(make_server(args.host, 80, engine, params, overrides_api, args.hostname, video))
+      servers.append(make_server(args.host, 80, engine, params, overrides_api, args.hostname, video, screen))
     except OSError:
       pass  # needs root or cap_net_bind_service; the main port is enough
 

@@ -22,6 +22,7 @@ from openpilot.system.ui.lib.multilang import FONT_FALLBACK_LANGUAGES, TRANSLATI
 from openpilot.common.realtime import Ratekeeper
 
 from openpilot.system.ui.sunnypilot.lib.application import GuiApplicationExt
+from openpilot.system.ui.sunnypilot.lib.remote_screen import RemoteTouch
 if TYPE_CHECKING:
   from openpilot.system.ui.widgets import Widget
 
@@ -29,6 +30,7 @@ _DEFAULT_FPS = int(os.getenv("FPS", {'tizi': 20}.get(HARDWARE.get_device_type(),
 MOUSE_THREAD_RATE = 140  # touch controller runs at 140Hz
 MAX_TOUCH_SLOTS = 2
 TOUCH_HISTORY_TIMEOUT = 3.0  # Seconds before touch points fade out
+OFF_SCREEN = (-10000.0, -10000.0)  # where a canceled remote touch ends
 
 BIG_UI = os.getenv("BIG", "0") == "1"
 ENABLE_VSYNC = os.getenv("ENABLE_VSYNC", "0") == "1"
@@ -137,6 +139,7 @@ class MouseState:
     self._scale = scale
     self._events: deque[MouseEvent] = deque(maxlen=MOUSE_THREAD_RATE)  # bound event list
     self._prev_mouse_event: list[MouseEvent | None] = [None] * MAX_TOUCH_SLOTS
+    self._remote_down = False
 
     self._rk = Ratekeeper(MOUSE_THREAD_RATE, print_delay_threshold=None)
     self._lock = threading.Lock()
@@ -187,8 +190,33 @@ class MouseState:
       prev = self._prev_mouse_event[slot]
       if prev is None or ev[:-1] != prev[:-1]:
         with self._lock:
+          if slot == 0:
+            if self._remote_down and ev.left_down:
+              self._cancel_remote(ev.t)
+            elif self._remote_down:
+              continue  # the panel is idle, the touch in progress is the remote one
           self._events.append(ev)
-        self._prev_mouse_event[slot] = ev
+          self._prev_mouse_event[slot] = ev
+
+  def add_remote_touch(self, touch: RemoteTouch, width: int, height: int) -> bool:
+    """A touch from a remote viewer of the screen, as the first finger. False if it isn't taken: one on the panel wins."""
+    with self._lock:
+      prev = self._prev_mouse_event[0]
+      if not self._remote_down and (not touch.pressed or (prev is not None and prev.left_down)):
+        return False
+      if touch.canceled:
+        self._cancel_remote(touch.t)
+        return True
+      self._remote_down = not touch.released
+      self._events.append(MouseEvent(MousePos(touch.x * width, touch.y * height), 0, touch.pressed, touch.released, self._remote_down, touch.t))
+      return True
+
+  def _cancel_remote(self, t: float) -> None:
+    # let go off the screen, so nothing under the touch is pressed. a scroller left mid drag by the jump settles
+    # with the empty touch that follows
+    for pressed, released in ((False, True), (True, False), (False, True)):
+      self._events.append(MouseEvent(MousePos(*OFF_SCREEN), 0, pressed, released, pressed, t))
+    self._remote_down = False
 
 
 class GuiApplication(GuiApplicationExt):
@@ -564,6 +592,7 @@ class GuiApplication(GuiApplicationExt):
 
     if not PC:
       self._mouse.stop()
+    self.close_remote_screen()
 
     self.close_ffmpeg()
 
@@ -601,6 +630,7 @@ class GuiApplication(GuiApplicationExt):
 
         # Skip rendering when screen is off
         if not self._should_render:
+          self._remote_screen_asleep(frame_start)
           if PC:
             rl.poll_input_events()
           time.sleep(1 / self._target_fps)
@@ -631,6 +661,8 @@ class GuiApplication(GuiApplicationExt):
 
         if self._scale != 1.0:
           rl.rl_pop_matrix()
+
+        self._publish_remote_screen(frame_start)
 
         if self._dim_color.a > 0:
           rl.draw_rectangle(0, 0, self._scaled_width, self._scaled_height, self._dim_color)

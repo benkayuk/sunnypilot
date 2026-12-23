@@ -5,8 +5,14 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 import os
+from typing import TYPE_CHECKING
 
 import raylib_nb as rl
+
+from openpilot.system.ui.sunnypilot.lib.remote_screen import RemoteScreen
+
+if TYPE_CHECKING:
+  from openpilot.system.ui.lib.application import MouseState
 
 SHOW_MOUSE_COORDS = os.getenv("SHOW_MOUSE_COORDS") == "1"
 SUNNYPILOT_UI = os.getenv("SUNNYPILOT_UI", "1") == "1"
@@ -14,11 +20,33 @@ SUNNYPILOT_UI = os.getenv("SUNNYPILOT_UI", "1") == "1"
 
 class GuiApplicationExt:
   _width: int
+  _height: int
+  _mouse: "MouseState"
   _scale: float
   _scaled_width: int
 
   def __init__(self):
     self._show_mouse_coords = SHOW_MOUSE_COORDS
+    self._remote_screen: RemoteScreen | None = None
+
+  # the car's screen can show this one and send touches back (sunnypilot/webhud/screen.py)
+  def start_remote_screen(self):
+    self._remote_screen = RemoteScreen(lambda touch: self._mouse.add_remote_touch(touch, self._width, self._height))
+    self._remote_screen.start()
+
+  def _publish_remote_screen(self, now: float):
+    # before the dimming, which is this display's own
+    if self._remote_screen is not None and self._remote_screen.wants_frame(now):
+      self._remote_screen.publish(rl.cpu.screen(), now)
+
+  def _remote_screen_asleep(self, now: float):
+    if self._remote_screen is not None:
+      self._remote_screen.asleep(now)
+
+  def close_remote_screen(self):
+    if self._remote_screen is not None:
+      self._remote_screen.close()
+      self._remote_screen = None
 
   @staticmethod
   def sunnypilot_ui() -> bool:

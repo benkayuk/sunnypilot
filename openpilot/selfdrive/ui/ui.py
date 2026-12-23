@@ -41,6 +41,7 @@ def main():
   sys.setswitchinterval(0.001)
 
   gui_app.init_window("UI")
+  gui_app.start_remote_screen()
   if BIG_UI:
     MainLayout()
   else:
