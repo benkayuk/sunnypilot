@@ -16,7 +16,10 @@ COMMA_HARDWARE = os.path.isfile('/AGNOS')
 
 SCons.Warnings.warningAsException(True)
 
-Decider('MD5-timestamp')
+# Compare file contents, never timestamps: the device's clock starts at the same time on every boot,
+# so a rebuilt file can have the same timestamp as the previous build and look unchanged.
+Decider('MD5')
+SetOption('max_drift', -1)
 
 SetOption('num_jobs', max(1, int(os.cpu_count()/(1 if "CI" in os.environ else 2))))
 
