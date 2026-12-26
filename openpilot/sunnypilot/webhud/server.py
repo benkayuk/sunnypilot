@@ -73,6 +73,7 @@ DEFAULT_PORT = int(os.getenv("WEBHUD_PORT", "8088"))
 DEFAULT_HOSTNAME = os.getenv("WEBHUD_HOSTNAME", "sunnypilot")
 RATE_HZ = 20
 IDLE_STOP_S = 15.0          # stop reading the bus this long after the last client leaves
+NOTICE_S = 10.0             # how long a one-off notice (e.g. "Replay stopped: the car is moving") stays on screen
 MOVING_SPEED = 1.0          # m/s: above this, settings writes are refused and replay yields to live
 MAX_UPLOAD = 256 * 1024 * 1024
 MAX_UPLOADS_KEPT = 5
@@ -235,6 +236,7 @@ class Engine:
     self.replay: ReplaySource | DemoSource | None = None
     self.mode = "live"
     self.notice: str | None = None
+    self.notice_until = 0.0
     self.clients: set[Client] = set()
     self.clients_lock = threading.Lock()
     self.commands: queue.SimpleQueue = queue.SimpleQueue()
@@ -275,8 +277,9 @@ class Engine:
     if kind == "load_route":
       _, name, segments, start = cmd
       if self.monitor.moving:
-        self.notice = "Replay is unavailable while the car is moving"
+        self._set_notice("Replay is unavailable while the car is moving")
         return
+      self.notice = None
       self.replay = ReplaySource(self.builder, name, segments)
       self.replay.seek(start)
       self.replay.playing = True
@@ -318,6 +321,12 @@ class Engine:
       elif kind == "speed":
         self.replay.set_speed(float(cmd[1]))
 
+  def _set_notice(self, text: str) -> None:
+    """A one-off message for the viewers. It shows for NOTICE_S, then clears: kept forever, it stayed on screen
+    until the comma restarted, long after the replay it was about."""
+    self.notice = text
+    self.notice_until = time.monotonic() + NOTICE_S
+
   def _clock(self) -> float:
     """The data clock the ticks are stamped with: the log's while replaying, else the device's monotonic."""
     if self.mode == "replay" and self.replay is not None:
@@ -325,6 +334,8 @@ class Engine:
     return self.live.now
 
   def _decorate(self, tick: dict, clients: int) -> None:
+    if self.notice is not None and time.monotonic() >= self.notice_until:
+      self.notice = None
     tick["mode"] = self.mode
     tick["replay"] = self.replay.status() if self.replay is not None else None
     tick["server"] = {"liveError": self.live_error, "notice": self.notice, "moving": self.monitor.moving,
@@ -359,7 +370,7 @@ class Engine:
         if self.mode == "replay" and self.replay is not None:
           if self.monitor.moving:
             self._handle(("live",))
-            self.notice = "Replay stopped: the car is moving"
+            self._set_notice("Replay stopped: the car is moving")
             continue
           self.replay.tick(dt)
           now = self.replay.now

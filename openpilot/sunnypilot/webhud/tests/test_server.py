@@ -292,3 +292,15 @@ class TestServer(OpenpilotTestCase):
       while self.params.get_bool("WebHudVideo") and time.monotonic() < end:
         time.sleep(0.05)
       assert not self.params.get_bool("WebHudVideo")
+
+
+def test_notice_clears_after_a_while():
+  engine = Engine(_DevParams(os.path.join(tempfile.mkdtemp(), "params.json")))
+  tick: dict = {}
+  with mock.patch.object(webhud_server.time, "monotonic", return_value=100.0):
+    engine._set_notice("Replay stopped: the car is moving")
+    engine._decorate(tick, 1)
+  assert tick["server"]["notice"] == "Replay stopped: the car is moving"
+  with mock.patch.object(webhud_server.time, "monotonic", return_value=100.0 + webhud_server.NOTICE_S):
+    engine._decorate(tick, 1)
+  assert tick["server"]["notice"] is None
