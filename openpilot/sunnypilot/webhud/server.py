@@ -94,6 +94,7 @@ PARAM_ALLOWLIST: dict[str, tuple[type, Callable[[int], bool] | None]] = {
   "FiskerAdasAuto": (bool, None),
   "FiskerAdasAutoCountry": (str, lambda v: False),
   "FiskerAutospeed": (bool, None),  # live, even while driving
+  "FiskerBasicCruise": (bool, None),  # no ACC coded: VCU basic cruise engages too; at the next car start
   "FiskerSpeedLimitUnit": (int, lambda v: v in (0, 1, 2, 3)),
   "FiskerTrafficSide": (int, lambda v: v in (0, 1, 2)),
   "FiskerCountryCode": (int, lambda v: 0 <= v <= 999),

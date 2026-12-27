@@ -31,6 +31,12 @@ class DrivingLayoutMici(NavScroller):
                                                          "following, curves, red lights, stop and go.\n" +
                                                          "Off: the car's own ACC. Switches at once, even while driving.")
     self._autospeed_toggle.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "fisker")
+    # Fisker without ACC coded: the VCU's basic cruise engages sunnypilot too (read at car start)
+    self._basic_cruise_toggle = BigParamControl("engage from basic cruise", "FiskerBasicCruise",
+                                                description="For Oceans without ACC coded: the car's basic hold-speed " +
+                                                            "cruise engages sunnypilot. Leave off if your car has ACC.\n" +
+                                                            "Applies at the next car start.")
+    self._basic_cruise_toggle.set_visible(lambda: ui_state.CP is not None and ui_state.CP.brand == "fisker")
     enable_openpilot = BigParamControl("enable sunnypilot", "OpenpilotEnabledToggle", toggle_callback=restart_needed_callback,
                                        description="Enable to use sunnypilot driver assistance.\n" +
                                                    "Disable to use your car's stock driver assistance.")
@@ -39,6 +45,7 @@ class DrivingLayoutMici(NavScroller):
     self._scroller.add_widgets([
       self._personality_toggle,
       self._autospeed_toggle,
+      self._basic_cruise_toggle,
       self._initial_cruise_speed,
       always_on_dm_toggle,
       ldw_toggle,
@@ -48,6 +55,7 @@ class DrivingLayoutMici(NavScroller):
     # Toggle lists
     self._refresh_toggles = (
       ("FiskerAutospeed", self._autospeed_toggle),
+      ("FiskerBasicCruise", self._basic_cruise_toggle),
       ("IsLdwEnabled", ldw_toggle),
       ("AlwaysOnDM", always_on_dm_toggle),
       ("OpenpilotEnabledToggle", enable_openpilot),
