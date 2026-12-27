@@ -41,7 +41,7 @@ class VehicleLayoutMici(NavScroller):
     acc_terrain = BigParamControl("acc terrain mode", "FiskerACCTerrain",
                                   description="Tell the ADAS to run ACC in Terrain mode, for rough or loose roads.\n" +
                                               "Applies at the next car start.")
-    basic_cruise = BigParamControl("engage from basic cruise", "FiskerBasicCruise",
+    basic_cruise = BigParamControl("engage from basic cruise", "FiskerBasicCruise", toggle_callback=self._on_basic_cruise,
                                    description="For Oceans without ACC coded: the car's basic hold-speed " +
                                                "cruise engages sunnypilot. Leave off if your car has ACC.\n" +
                                                "Applies at the next car start.")
@@ -50,6 +50,9 @@ class VehicleLayoutMici(NavScroller):
       item.set_visible(_is_fisker)
     for item in (acc_auto_speed, acc_terrain, basic_cruise):
       item.set_enabled(ui_state.is_offroad)
+    # without ACC coded (basic cruise) the car's ACC never comes on, so Autospeed can't do anything
+    autospeed.set_enabled(lambda: not ui_state.params.get_bool("FiskerBasicCruise"))
+    self._autospeed = autospeed
 
     # ---- steering (Settings > Steering > Customize MADS on the comma 3X) ----
     self._steering_on_brake = BigValueParamToggle("steering on brake", "MadsSteeringMode",
@@ -90,12 +93,16 @@ class VehicleLayoutMici(NavScroller):
     self._param_toggles: tuple[BigParamControl, ...] = (*fisker, self._bsm_delay, blinker_pause)
     self._value_toggles: tuple[BigValueParamToggle, ...] = (self._steering_on_brake, self._lane_change, self._blinker_speed)
 
+  def _on_basic_cruise(self, on: bool):
+    self._autospeed.set_value("needs ACC coded" if on else "")
+
   def show_event(self):
     super().show_event()
     self._refresh()
 
   def _refresh(self):
     # mirror changes made elsewhere (OceanScape, sunnylink, the car start resetting a value)
+    self._on_basic_cruise(ui_state.params.get_bool("FiskerBasicCruise"))
     for item in self._param_toggles:
       item.refresh()
     for value_item in self._value_toggles:

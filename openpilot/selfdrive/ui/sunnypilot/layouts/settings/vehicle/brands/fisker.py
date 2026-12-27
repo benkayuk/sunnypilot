@@ -5,6 +5,7 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.vehicle.brands.base import BrandSettings
+from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.sunnypilot.widgets.list_view import toggle_item_sp
 
@@ -73,4 +74,7 @@ class FiskerSettings(BrandSettings):
                   self.autospeed_toggle]
 
   def update_settings(self):
-    pass
+    # without ACC coded (basic cruise) the car's ACC never comes on, so Autospeed can't do anything
+    basic_cruise = ui_state.params.get_bool("FiskerBasicCruise")
+    self.autospeed_toggle.action_item.set_enabled(not basic_cruise)
+    self.autospeed_toggle.set_title(tr("Autospeed (needs ACC coded)") if basic_cruise else tr("Autospeed"))
