@@ -412,6 +412,10 @@ class SelfdriveD:
     if self.sm['carStateSP'].steeringYielded:
       self.events_sp.add(custom.OnroadEventSP.EventName.steeringYielded)
 
+    # The car's own ACC switched itself off (not the driver), which nothing else reports with steering still on
+    if self.sm['carStateSP'].accDroppedOut:
+      self.events_sp.add(custom.OnroadEventSP.EventName.accDroppedOut)
+
     # card still keeps the panda in pass-through, the car as stock, until the car port is ready (Fisker: its ADAS has started)
     if self.sm['carStateSP'].takeoverHeld:
       self.last_takeover_held_frame = self.sm.frame

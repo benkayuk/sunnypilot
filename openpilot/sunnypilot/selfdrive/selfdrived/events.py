@@ -294,6 +294,16 @@ EVENTS_SP: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.MID, VisualAlert.none, AudibleAlert.none, .5),
   },
 
+  # The car's own ACC switched itself off (Fisker): with steering still on (MADS) nothing else says so, and the car
+  # slows on its own. Permanent so it shows whatever openpilot is engaged in. (After Iguins' 63190a1c7.)
+  EventNameSP.accDroppedOut: {
+    ET.PERMANENT: Alert(
+      "ACC Turned Off",
+      "Take Over Speed Control",
+      AlertStatus.userPrompt, AlertSize.mid,
+      Priority.HIGH, VisualAlert.none, AudibleAlert.warningSoft, 3.),
+  },
+
   EventNameSP.takeoverHeld: {
     ET.NO_ENTRY: takeover_held_alert,
   },
